@@ -353,6 +353,11 @@
       </select>
     </div>
 
+    <div class="form-group" id="paymentDateGroup" style="display:none;">
+      <label>ថ្ងៃសងប្រាក់</label>
+      <input type="date" id="paymentDate" class="input">
+    </div>
+
     <div class="form-group" id="paidAmountGroup" style="display:none;">
       <label>ចំនួនប្រាក់បានបង់/អោយ (រៀល)</label>
       <input type="number" id="paidAmount" class="input" min="0" value="0" oninput="calcTotal()">
@@ -387,6 +392,11 @@
         <button type="button" class="chip" onclick="setQuickPay(100000)">100,000៛</button>
         <button type="button" class="chip" onclick="setQuickPay(200000)">200,000៛</button>
       </div>
+    </div>
+
+    <div class="form-group">
+      <label>ថ្ងៃសងប្រាក់ *</label>
+      <input type="date" id="quickPayDate" class="input">
     </div>
 
     <button class="btn btn-success" style="width:100%; padding:13px; font-size:0.96rem;" onclick="confirmPayment()">✅ បញ្ជាក់ការសងលុយ</button>
@@ -500,11 +510,12 @@
     if (currentTab === 'customers') {
       const map = {};
       list.forEach(r => {
-        if (!map[r.name]) map[r.name] = { name: r.name, ha: 0, total: 0, paid: 0, count: 0, lastDate: r.date };
+        if (!map[r.name]) map[r.name] = { name: r.name, ha: 0, total: 0, paid: 0, count: 0, lastDate: r.date, records: [] };
         map[r.name].ha += Number(r.hectares || 0);
         map[r.name].total += Number(r.total || 0);
         map[r.name].paid += Number(r.paid || 0);
         map[r.name].count += 1;
+        map[r.name].records.push(r);
         if (r.date > map[r.name].lastDate) map[r.name].lastDate = r.date;
       });
       const customers = Object.values(map).sort((a, b) => (b.total - b.paid) - (a.total - a.paid));
@@ -513,6 +524,25 @@
         const debt = Math.max(0, c.total - c.paid);
         const badge = debt <= 0 ? `<span class="badge badge-paid">បង់រួច</span>` : (c.paid > 0 ? `<span class="badge badge-partial">នៅជំពាក់</span>` : `<span class="badge badge-debt">ជំពាក់ទាំងអស់</span>`);
         const safeName = escapeHtml(c.name).replace(/'/g, "\'");
+        const history = c.records.map(r => {
+          const recordDebt = Math.max(0, Number(r.total || 0) - Number(r.paid || 0));
+          const payments = Array.isArray(r.payments) ? r.payments : [];
+          const datedPaid = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          const unknownPaid = Math.max(0, Number(r.paid || 0) - datedPaid);
+          const paymentDetails = payments.map(p =>
+            `<div class="cust-meta">💵 ថ្ងៃសង៖ ${escapeHtml(p.date || 'មិនមានកាលបរិច្ឆេទ')} • ${fmtMoney(p.amount)}</div>`
+          ).join('');
+          const unknownPayment = unknownPaid > 0
+            ? `<div class="cust-meta">💵 បានសង ${fmtMoney(unknownPaid)} • មិនមានកាលបរិច្ឆេទ (ទិន្នន័យចាស់)</div>`
+            : '';
+          return `
+            <div style="padding:7px 0; border-bottom:1px solid var(--border);">
+              <div class="cust-meta">🚁 ថ្ងៃបាញ់ថ្នាំ៖ ${escapeHtml(r.date || '')}</div>
+              ${recordDebt > 0 ? `<div class="cust-meta text-danger">📌 ថ្ងៃជំពាក់៖ ${escapeHtml(r.date || '')} • ${fmtMoney(recordDebt)}</div>` : ''}
+              ${paymentDetails}${unknownPayment}
+            </div>
+          `;
+        }).join('');
         return `
           <div class="item-card">
             <div class="card-head">
@@ -526,6 +556,10 @@
               <div class="stat-box"><span>ហិកតាសរុប</span><strong>${fmtHa(c.ha)}</strong></div>
               <div class="stat-box"><span>បានបង់</span><strong class="text-success">${fmtMoney(c.paid)}</strong></div>
               <div class="stat-box"><span>នៅជំពាក់</span><strong class="text-danger">${fmtMoney(debt)}</strong></div>
+            </div>
+            <div style="background:#f8fafc; padding:8px 10px; border-radius:12px;">
+              <div style="font-size:0.78rem; font-weight:700;">ព័ត៌មានតាមថ្ងៃ</div>
+              ${history}
             </div>
             <div class="card-actions">
               <button class="btn btn-primary btn-sm flex-1" onclick="openSprayModal('${safeName}')">➕ បាញ់បន្ថែម</button>
@@ -573,6 +607,7 @@
     selectRate(40000);
     document.getElementById('payStatus').value = 'debt';
     document.getElementById('paidAmount').value = 0;
+    document.getElementById('paymentDate').value = today;
     document.getElementById('recordNote').value = '';
     togglePaidInput();
     calcTotal();
@@ -605,6 +640,7 @@
   function togglePaidInput() {
     const status = document.getElementById('payStatus').value;
     document.getElementById('paidAmountGroup').style.display = status === 'partial' ? 'block' : 'none';
+    document.getElementById('paymentDateGroup').style.display = status === 'debt' ? 'none' : 'block';
     calcTotal();
   }
 
@@ -639,10 +675,41 @@
 
     if (id) {
       const idx = records.findIndex(r => String(r.id) === String(id));
-      if (idx > -1) records[idx] = { ...records[idx], name, date, hectares, rate, total, paid, note };
+      if (idx > -1) {
+        const existing = records[idx];
+        const previousPaid = Number(existing.paid || 0);
+        const payments = Array.isArray(existing.payments) ? existing.payments.map(p => ({ ...p })) : [];
+        if (paid > previousPaid) {
+          const paymentDate = document.getElementById('paymentDate').value;
+          if (!paymentDate) {
+            showToast('⚠️ សូមបញ្ចូលថ្ងៃសងប្រាក់');
+            return;
+          }
+          payments.push({ amount: paid - previousPaid, date: paymentDate });
+        } else if (paid < previousPaid) {
+          let reduction = previousPaid - paid;
+          for (let i = payments.length - 1; i >= 0 && reduction > 0; i -= 1) {
+            const removed = Math.min(Number(payments[i].amount || 0), reduction);
+            payments[i].amount -= removed;
+            reduction -= removed;
+          }
+          for (let i = payments.length - 1; i >= 0; i -= 1) {
+            if (Number(payments[i].amount || 0) <= 0) payments.splice(i, 1);
+          }
+        }
+        records[idx] = { ...existing, name, date, hectares, rate, total, paid, note, payments };
+      }
       showToast('✅ បានកែប្រែទិន្នន័យរួចរាល់');
     } else {
-      records.push({ id: Date.now(), name, date, hectares, rate, total, paid, note });
+      const paymentDate = document.getElementById('paymentDate').value;
+      if (paid > 0 && !paymentDate) {
+        showToast('⚠️ សូមបញ្ចូលថ្ងៃសងប្រាក់');
+        return;
+      }
+      records.push({
+        id: Date.now(), name, date, hectares, rate, total, paid, note,
+        payments: paid > 0 ? [{ amount: paid, date: paymentDate }] : []
+      });
       showToast('✅ បានរក្សាទុកការកត់ត្រាថ្មី');
     }
     persist();
@@ -663,6 +730,10 @@
     if (r.paid >= r.total) document.getElementById('payStatus').value = 'paid';
     else if (r.paid > 0) { document.getElementById('payStatus').value = 'partial'; document.getElementById('paidAmount').value = r.paid; }
     else document.getElementById('payStatus').value = 'debt';
+    const latestPayment = Array.isArray(r.payments) && r.payments.length
+      ? r.payments[r.payments.length - 1].date
+      : '';
+    document.getElementById('paymentDate').value = latestPayment || '';
     document.getElementById('recordNote').value = r.note || '';
     togglePaidInput();
     calcTotal();
@@ -682,6 +753,7 @@
     document.getElementById('payCustName').value = name;
     document.getElementById('payModalInfo').innerHTML = `អតិថិជន៖ <strong>${escapeHtml(name)}</strong><br>ទឹកប្រាក់នៅជំពាក់៖ <strong class="text-danger">${fmtMoney(debt)}</strong>`;
     document.getElementById('quickPayAmount').value = debt;
+    document.getElementById('quickPayDate').value = today;
     document.getElementById('payModal').classList.add('open');
   }
 
@@ -692,13 +764,18 @@
   function confirmPayment() {
     const name = document.getElementById('payCustName').value;
     let amount = parseFloat(document.getElementById('quickPayAmount').value) || 0;
+    const paymentDate = document.getElementById('quickPayDate').value;
     if (amount <= 0) { showToast('⚠️ សូមបញ្ចូលចំនួនប្រាក់សង'); return; }
+    if (amount > currentDebtBalance) { showToast('⚠️ ចំនួនប្រាក់សងលើសប្រាក់ដែលនៅជំពាក់'); return; }
+    if (!paymentDate) { showToast('⚠️ សូមបញ្ចូលថ្ងៃសងប្រាក់'); return; }
 
     records.filter(r => r.name === name && r.paid < r.total).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => {
       if (amount <= 0) return;
       const owed = r.total - r.paid;
       const pay = Math.min(owed, amount);
       r.paid += pay;
+      if (!Array.isArray(r.payments)) r.payments = [];
+      r.payments.push({ amount: pay, date: paymentDate });
       amount -= pay;
     });
     persist();
