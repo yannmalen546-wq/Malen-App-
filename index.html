@@ -728,10 +728,16 @@
   }
 
   function exportBackup() {
-    const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+    const filename = `malen-drone-backup-${today}.json`;
+    const contents = JSON.stringify(records, null, 2);
+    if (window.AndroidBackup) {
+      window.AndroidBackup.saveBackup(filename, contents);
+      return;
+    }
+    const blob = new Blob([contents], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `malen-drone-backup-${today}.json`;
+    a.download = filename;
     a.click();
     showToast('💾 បានទាញយកឯកសារ Backup');
   }

@@ -1,0 +1,165 @@
+package com.yannmalen546wq.malenapp;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+public final class MainActivity extends Activity {
+    private static final int CREATE_BACKUP_REQUEST = 1;
+    private static final int PICK_BACKUP_REQUEST = 2;
+    private static final String APP_URL = "https://yannmalen546-wq.github.io/Malen-App-/";
+    private static final String APP_HOST = "yannmalen546-wq.github.io";
+
+    private WebView webView;
+    private ValueCallback<Uri[]> fileChooserCallback;
+    private String pendingBackup;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(true);
+        }
+
+        webView = new WebView(this);
+        webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setDomStorageEnabled(true);
+        webView.getSettings().setAllowFileAccess(false);
+        webView.getSettings().setAllowContentAccess(true);
+        webView.getSettings().setSupportMultipleWindows(false);
+        webView.addJavascriptInterface(new BackupBridge(), "AndroidBackup");
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("https".equals(uri.getScheme()) && APP_HOST.equals(uri.getHost())) {
+                    return false;
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(MainActivity.this, "មិនអាចបើកតំណនេះបានទេ", Toast.LENGTH_LONG).show();
+                }
+                return true;
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(
+                    WebView view,
+                    ValueCallback<Uri[]> filePathCallback,
+                    FileChooserParams fileChooserParams) {
+                if (fileChooserCallback != null) {
+                    fileChooserCallback.onReceiveValue(null);
+                }
+                fileChooserCallback = filePathCallback;
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                try {
+                    startActivityForResult(intent, PICK_BACKUP_REQUEST);
+                    return true;
+                } catch (ActivityNotFoundException e) {
+                    fileChooserCallback = null;
+                    filePathCallback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "មិនអាចបើកកម្មវិធីជ្រើសឯកសារបានទេ", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
+        });
+
+        setContentView(webView);
+        webView.loadUrl(APP_URL);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_BACKUP_REQUEST) {
+            if (fileChooserCallback != null) {
+                Uri[] result = resultCode == RESULT_OK && data != null && data.getData() != null
+                        ? new Uri[]{data.getData()}
+                        : null;
+                fileChooserCallback.onReceiveValue(result);
+                fileChooserCallback = null;
+            }
+            return;
+        }
+        if (requestCode == CREATE_BACKUP_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                writeBackup(data.getData());
+            } else {
+                pendingBackup = null;
+            }
+        }
+    }
+
+    private void writeBackup(Uri destination) {
+        try (OutputStream output = getContentResolver().openOutputStream(destination)) {
+            if (output == null || pendingBackup == null) {
+                throw new IOException("Unable to open backup destination");
+            }
+            output.write(pendingBackup.getBytes(StandardCharsets.UTF_8));
+            Toast.makeText(this, "បានរក្សាទុកឯកសារ Backup", Toast.LENGTH_LONG).show();
+        } catch (IOException e) {
+            Toast.makeText(this, "បរាជ័យក្នុងការរក្សាទុក Backup: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        } finally {
+            pendingBackup = null;
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (fileChooserCallback != null) {
+            fileChooserCallback.onReceiveValue(null);
+            fileChooserCallback = null;
+        }
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    private final class BackupBridge {
+        @JavascriptInterface
+        public void saveBackup(String filename, String contents) {
+            runOnUiThread(() -> {
+                pendingBackup = contents;
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                intent.putExtra(Intent.EXTRA_TITLE, filename);
+                try {
+                    startActivityForResult(intent, CREATE_BACKUP_REQUEST);
+                } catch (ActivityNotFoundException e) {
+                    pendingBackup = null;
+                    Toast.makeText(MainActivity.this, "មិនអាចបើកកម្មវិធីរក្សាទុកឯកសារបានទេ", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+    }
+}
