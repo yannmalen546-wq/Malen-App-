@@ -63,6 +63,11 @@
       width: 38px; height: 38px; border-radius: 12px; font-size: 1.15rem;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
+    .lang-btn {
+      background: rgba(255,255,255,0.2); border: none; color: white;
+      min-width: 42px; height: 38px; border-radius: 12px; font-size: 0.76rem;
+      font-weight: 700; cursor: pointer;
+    }
     .autosave-bar {
       margin-top: 10px;
       background: rgba(255,255,255,0.16);
@@ -236,7 +241,10 @@
       <h1>ម៉ាឡែន - កត់ត្រាការងារដ្រូន & បំណុល</h1>
       <p>គណនាហិកតា 40,000៛ & 35,000៛ (Offline Auto-Save)</p>
     </div>
-    <button class="icon-btn" onclick="openSettings()" title="ការកំណត់ & Backup">⚙️</button>
+    <div style="display:flex; gap:7px;">
+      <button class="lang-btn" id="languageToggle" onclick="toggleLanguage()" aria-label="Switch language">EN</button>
+      <button class="icon-btn" onclick="openSettings()" title="ការកំណត់ & Backup">⚙️</button>
+    </div>
   </div>
   <div class="autosave-bar">
     <span id="saveStatus">✅ បានរក្សាទុកស្វ័យប្រវត្តិក្នុងទូរស័ព្ទ</span>
@@ -319,6 +327,7 @@
     <div class="form-group">
       <label>ថ្ងៃ ខែ ឆ្នាំ *</label>
       <input type="date" id="recordDate" class="input">
+      <div class="cust-meta">អាចជ្រើសរើសថ្ងៃមុនបាន</div>
     </div>
 
     <div class="form-group">
@@ -438,6 +447,7 @@
         📂 នាំចូលទិន្នន័យ (Import JSON)
         <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)">
       </label>
+      <button class="btn btn-success" style="width:100%; padding:12px; margin-bottom:10px;" onclick="shareAllData()">📤 ចែករំលែកទិន្នន័យទាំងអស់</button>
       <button class="btn btn-danger" style="width:100%; padding:11px;" onclick="clearAllData()">🗑️ លុបទិន្នន័យទាំងអស់</button>
     </div>
   </div>
@@ -445,12 +455,125 @@
 
 <script>
   const STORAGE_KEY = 'malen_drone_debt_records_v1';
+  const LANGUAGE_KEY = 'malen_app_language_v1';
   let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let language = localStorage.getItem(LANGUAGE_KEY) || 'km';
   let currentPeriod = 'day';
   let currentTab = 'customers';
   let selectedRate = 40000;
   let currentDebtBalance = 0;
   let expandedCustomerName = '';
+
+  const translations = {
+    'ម៉ាឡែន - កត់ត្រាការងារដ្រូន & បំណុល': 'Malen - Drone Work & Debts',
+    'គណនាហិកតា 40,000៛ & 35,000៛ (Offline Auto-Save)': 'Hectare rates 40,000៛ & 35,000៛ (Offline Auto-Save)',
+    'រូបគម្រប ម៉ាឡែន - ដ្រូនបាញ់ថ្នាំ': 'Malen drone spraying cover',
+    'ការកំណត់ & Backup': 'Settings & Backup',
+    '✅ បានរក្សាទុកស្វ័យប្រវត្តិក្នុងទូរស័ព្ទ': '✅ Saved automatically on this phone',
+    '💾 Backup': '💾 Backup',
+    'ប្រចាំថ្ងៃ': 'Daily',
+    'ប្រចាំខែ': 'Monthly',
+    'សរុបទាំងអស់': 'All time',
+    '🔍 ស្វែងរកឈ្មោះអតិថិជន...': '🔍 Search customer name...',
+    'ផ្ទៃដីបាញ់សរុប': 'Total area sprayed',
+    'ទឹកប្រាក់សរុប': 'Total amount',
+    'បានទទួល/សងរួច': 'Received / paid',
+    'នៅជំពាក់សរុប': 'Total debt',
+    '👥 បញ្ជីអតិថិជន (បំណុល)': '👥 Customers (debts)',
+    '📋 ប្រវត្តិកត់ត្រា': '📋 Records history',
+    '➕ កត់ត្រាបាញ់ថ្នាំថ្មី': '➕ Add spray record',
+    '➕ កត់ត្រាការបាញ់ថ្នាំ': '➕ Add spray record',
+    '✏️ កែប្រែការកត់ត្រា': '✏️ Edit record',
+    'ឈ្មោះអតិថិជន *': 'Customer name *',
+    'បញ្ចូល ឬជ្រើសឈ្មោះអតិថិជន': 'Enter or select a customer name',
+    'ថ្ងៃ ខែ ឆ្នាំ *': 'Date *',
+    'អាចជ្រើសរើសថ្ងៃមុនបាន': 'You can select a past date',
+    'ចំនួនហិកតា *': 'Hectares *',
+    'តម្លៃក្នុង 1 ហិកតា *': 'Rate per hectare *',
+    'តម្លៃស្តង់ដារ': 'Standard rate',
+    'តម្លៃពិសេស': 'Special rate',
+    'ផ្ទាល់ខ្លួន': 'Custom',
+    'កំណត់តម្លៃ': 'Set custom rate',
+    'បញ្ចូលតម្លៃក្នុង 1 ហិកតា (រៀល)': 'Enter rate per hectare (riel)',
+    'ទឹកប្រាក់សរុប': 'Total amount',
+    'ស្ថានភាពទូទាត់': 'Payment status',
+    'ជំពាក់ទាំងអស់': 'Unpaid',
+    'បង់រួចទាំងអស់': 'Fully paid',
+    'បង់ខ្លះ (សងមួយផ្នែក)': 'Partially paid',
+    'ថ្ងៃសងប្រាក់': 'Payment date',
+    'ចំនួនប្រាក់បានបង់/អោយ (រៀល)': 'Amount paid (riel)',
+    'កំណត់ចំណាំ (បើមាន)': 'Note (optional)',
+    'ឧ. ស្រែជិតផ្លូវ, ថ្នាំបាញ់ស្មៅ...': 'E.g. field near road, weed spray...',
+    '💾 រក្សាទុកការកត់ត្រា': '💾 Save record',
+    '💵 កត់ត្រាការសងប្រាក់': '💵 Record a payment',
+    'ចំនួនប្រាក់សង (រៀល)': 'Payment amount (riel)',
+    'សងទាំងអស់': 'Pay all',
+    'ថ្ងៃសងប្រាក់ *': 'Payment date *',
+    '✅ បញ្ជាក់ការសងលុយ': '✅ Confirm payment',
+    '⚙️ ការកំណត់ & Backup ទិន្នន័យ': '⚙️ Settings & data backup',
+    'ទិន្នន័យទាំងអស់ត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិក្នុងទូរស័ព្ទ។ សូមទាញយក Backup ទុកជាប្រចាំមុនលុប ឬប្តូរកម្មវិធី។': 'All data is saved on this phone. Export a backup before deleting or changing the app.',
+    '💾 ទាញយកទិន្នន័យ (Export JSON)': '💾 Export data (JSON)',
+    '📂 នាំចូលទិន្នន័យ (Import JSON)': '📂 Import data (JSON)',
+    '📤 ចែករំលែកទិន្នន័យទាំងអស់': '📤 Share all data',
+    '🗑️ លុបទិន្នន័យទាំងអស់': '🗑️ Delete all data',
+    'មិនទាន់មានទិន្នន័យកត់ត្រាទេ។ ចុចប៊ូតុង "➕ កត់ត្រាបាញ់ថ្នាំថ្មី" ខាងក្រោម។': 'No records yet. Tap “➕ Add spray record” below.',
+    'បង់រួច': 'Paid',
+    'នៅជំពាក់': 'Owes money',
+    'ជំពាក់': 'Unpaid',
+    'បង់ខ្លះ': 'Partially paid',
+    'ព័ត៌មានលម្អិតតាមថ្ងៃ': 'Details by date',
+    'ហិកតាសរុប': 'Total hectares',
+    'បានបង់': 'Paid',
+    'នៅជំពាក់': 'Owed',
+    'សរុប': 'Total',
+    '➕ បាញ់បន្ថែម': '➕ Add spray',
+    '💵 សងលុយ': '💵 Record payment',
+    '📋 ចម្លង': '📋 Copy',
+    '✏️ កែប្រែ': '✏️ Edit',
+    '🗑️ លុប': '🗑️ Delete',
+    'ថ្ងៃចុងក្រោយ៖': 'Last date: ',
+    ' ដង • ': ' records • ',
+    '🚁 ថ្ងៃបាញ់ថ្នាំ៖ ': '🚁 Spray date: ',
+    '📌 ថ្ងៃជំពាក់៖ ': '📌 Debt date: ',
+    '💵 ថ្ងៃសង៖ ': '💵 Paid on: ',
+    ' • មិនមានកាលបរិច្ឆេទ (ទិន្នន័យចាស់)': ' • no date (old record)',
+    ' • ': ' • ',
+    'អតិថិជន៖ ': 'Customer: ',
+    'ទឹកប្រាក់នៅជំពាក់៖ ': 'Amount owed: ',
+    'ហិកតា': 'ha',
+    'អតិថិជន': 'Customer',
+    'ហិកតាសរុប៖': 'Total hectares:',
+    'ទឹកប្រាក់សរុប៖': 'Total amount:',
+    'បានបង់រួច៖': 'Paid:',
+    'នៅជំពាក់៖': 'Owed:',
+    'សូមអរគុណ!': 'Thank you!',
+    'សូមបំពេញឈ្មោះ ថ្ងៃ ហិកតា និងតម្លៃឱ្យបានត្រឹមត្រូវ': 'Please enter a valid name, date, hectares, and rate',
+    'សូមបញ្ចូលថ្ងៃសងប្រាក់': 'Please enter a payment date',
+    'បានកែប្រែទិន្នន័យរួចរាល់': 'Record updated',
+    'បានរក្សាទុកការកត់ត្រាថ្មី': 'New record saved',
+    'តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?': 'Delete this record?',
+    'បានលុបទិន្នន័យ': 'Record deleted',
+    'សូមបញ្ចូលចំនួនប្រាក់សង': 'Please enter a payment amount',
+    'ចំនួនប្រាក់សងលើសប្រាក់ដែលនៅជំពាក់': 'Payment exceeds the amount owed',
+    'បានកត់ត្រាការសងប្រាក់រួចរាល់': 'Payment recorded',
+    'ចម្លងវិក្កយបត្រនេះ៖': 'Copy this receipt:',
+    '📋 បានចម្លងវិក្កយបត្រសម្រាប់ Telegram/Messenger': '📋 Receipt copied for Telegram/Messenger',
+    '💾 បានទាញយកឯកសារ Backup': '💾 Backup downloaded',
+    'បាននាំចូលទិន្នន័យជោគជ័យ': 'Data imported successfully',
+    'ឯកសារ Backup មិនត្រឹមត្រូវ': 'Invalid backup file',
+    'តើអ្នកពិតជាចង់លុបទិន្នន័យទាំងអស់មែនទេ? សូម Backup ជាមុន!': 'Delete all data? Export a backup first!',
+    'បានលុបទិន្នន័យទាំងអស់': 'All data deleted',
+    '📤 ចែករំលែកទិន្នន័យនេះទៅ Telegram? វារួមមានឈ្មោះអតិថិជន និងព័ត៌មានបំណុលទាំងអស់។ សូមផ្ញើតែទៅមនុស្សដែលអ្នកទុកចិត្ត។': 'Share all data to Telegram? This includes every customer name and debt record. Only share with someone you trust.',
+    'មិនទាន់មានទិន្នន័យសម្រាប់ចែករំលែកទេ': 'There is no data to share',
+    'មិនអាចចែករំលែកបានទេ សូម Export JSON ហើយភ្ជាប់ឯកសារទៅ Telegram': 'Sharing is unavailable. Export the JSON and attach it in Telegram.',
+    'បានរក្សាទុកស្វ័យប្រវត្តិ': 'Saved automatically',
+    'វិក្កយបត្រ៖ ម៉ាឡែន ដ្រូនបាញ់ថ្នាំ': 'Receipt: Malen drone spraying',
+    'ជំពាក់ទាំងអស់': 'Unpaid'
+  };
+  const reverseTranslations = Object.fromEntries(
+    Object.entries(translations).map(([km, en]) => [en, km])
+  );
+  const originalTextNodes = new WeakMap();
 
   const today = new Date().toISOString().split('T')[0];
   document.getElementById('filterDate').value = today;
@@ -458,7 +581,54 @@
   document.getElementById('recordDate').value = today;
 
   function fmtMoney(n) { return Math.round(Number(n) || 0).toLocaleString('en-US') + ' ៛'; }
-  function fmtHa(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ហិកតា'; }
+  function fmtHa(n) {
+    return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }) +
+      (language === 'en' ? ' ha' : ' ហិកតា');
+  }
+
+  function tr(text) {
+    if (language === 'en') return translations[text] || text;
+    return reverseTranslations[text] || text;
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = language;
+    document.title = tr('ម៉ាឡែន - កត់ត្រាការងារដ្រូន & បំណុល');
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.parentElement.closest('script, style')) continue;
+      if (!originalTextNodes.has(node)) originalTextNodes.set(node, node.nodeValue);
+      const original = originalTextNodes.get(node);
+      const trimmed = original.trim().replace(/\s+/g, ' ');
+      const leading = original.match(/^\s*/)[0];
+      const trailing = original.match(/\s*$/)[0];
+      if (!node.parentElement.closest('.cust-name, .note-text')) {
+        node.nodeValue = leading + tr(trimmed) + trailing;
+      }
+    }
+    document.querySelectorAll('[placeholder], [title], [alt]').forEach(el => {
+      for (const attribute of ['placeholder', 'title', 'alt']) {
+        if (el.hasAttribute(attribute)) {
+          const key = `data-original-${attribute}`;
+          if (!el.hasAttribute(key)) el.setAttribute(key, el.getAttribute(attribute));
+          el.setAttribute(attribute, tr(el.getAttribute(key)));
+        }
+      }
+    });
+    const languageButton = document.getElementById('languageToggle');
+    if (languageButton) {
+      languageButton.textContent = language === 'km' ? 'EN' : 'ខ្មែរ';
+      languageButton.setAttribute('aria-label', language === 'km' ? 'Switch to English' : 'ប្តូរទៅភាសាខ្មែរ');
+    }
+  }
+
+  function toggleLanguage() {
+    language = language === 'km' ? 'en' : 'km';
+    localStorage.setItem(LANGUAGE_KEY, language);
+    applyLanguage();
+    renderAll();
+  }
 
   function showToast(msg) {
     const t = document.getElementById('toast');
@@ -469,7 +639,8 @@
 
   function persist() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-    document.getElementById('saveStatus').textContent = '✅ បានរក្សាទុកស្វ័យប្រវត្តិ (' + new Date().toLocaleTimeString('km-KH', {hour:'2-digit', minute:'2-digit'}) + ')';
+    const locale = language === 'en' ? 'en-US' : 'km-KH';
+    document.getElementById('saveStatus').textContent = `✅ ${tr('បានរក្សាទុកស្វ័យប្រវត្តិ')} (${new Date().toLocaleTimeString(locale, {hour:'2-digit', minute:'2-digit'})})`;
   }
 
   function setPeriod(p) {
@@ -529,7 +700,8 @@
 
     const container = document.getElementById('listContainer');
     if (list.length === 0) {
-      container.innerHTML = `<div class="empty">មិនទាន់មានទិន្នន័យកត់ត្រាទេ។ ចុចប៊ូតុង "➕ កត់ត្រាបាញ់ថ្នាំថ្មី" ខាងក្រោម។</div>`;
+      container.innerHTML = `<div class="empty">${tr('មិនទាន់មានទិន្នន័យកត់ត្រាទេ។ ចុចប៊ូតុង "➕ កត់ត្រាបាញ់ថ្នាំថ្មី" ខាងក្រោម។')}</div>`;
+      applyLanguage();
       return;
     }
 
@@ -548,7 +720,7 @@
 
       container.innerHTML = customers.map(c => {
         const debt = Math.max(0, c.total - c.paid);
-        const badge = debt <= 0 ? `<span class="badge badge-paid">បង់រួច</span>` : (c.paid > 0 ? `<span class="badge badge-partial">នៅជំពាក់</span>` : `<span class="badge badge-debt">ជំពាក់ទាំងអស់</span>`);
+        const badge = debt <= 0 ? `<span class="badge badge-paid">${tr('បង់រួច')}</span>` : (c.paid > 0 ? `<span class="badge badge-partial">${tr('នៅជំពាក់')}</span>` : `<span class="badge badge-debt">${tr('ជំពាក់ទាំងអស់')}</span>`);
         const safeName = escapeHtml(c.name).replace(/'/g, "\'");
         const detailsExpanded = expandedCustomerName === c.name;
         const history = c.records.map(r => {
@@ -557,15 +729,15 @@
           const datedPaid = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
           const unknownPaid = Math.max(0, Number(r.paid || 0) - datedPaid);
           const paymentDetails = payments.map(p =>
-            `<div class="cust-meta">💵 ថ្ងៃសង៖ ${escapeHtml(p.date || 'មិនមានកាលបរិច្ឆេទ')} • ${fmtMoney(p.amount)}</div>`
+            `<div class="cust-meta">${tr('💵 ថ្ងៃសង៖ ')}${escapeHtml(p.date || (language === 'en' ? 'No date' : 'មិនមានកាលបរិច្ឆេទ'))} • ${fmtMoney(p.amount)}</div>`
           ).join('');
           const unknownPayment = unknownPaid > 0
-            ? `<div class="cust-meta">💵 បានសង ${fmtMoney(unknownPaid)} • មិនមានកាលបរិច្ឆេទ (ទិន្នន័យចាស់)</div>`
+            ? `<div class="cust-meta">${language === 'en' ? `💵 Paid ${fmtMoney(unknownPaid)} • no date (old record)` : `💵 បានសង ${fmtMoney(unknownPaid)} • មិនមានកាលបរិច្ឆេទ (ទិន្នន័យចាស់)`}</div>`
             : '';
           return `
             <div style="padding:7px 0; border-bottom:1px solid var(--border);">
-              <div class="cust-meta">🚁 ថ្ងៃបាញ់ថ្នាំ៖ ${escapeHtml(r.date || '')}</div>
-              ${recordDebt > 0 ? `<div class="cust-meta text-danger">📌 ថ្ងៃជំពាក់៖ ${escapeHtml(r.date || '')} • ${fmtMoney(recordDebt)}</div>` : ''}
+              <div class="cust-meta">${tr('🚁 ថ្ងៃបាញ់ថ្នាំ៖ ')}${escapeHtml(r.date || '')}</div>
+              ${recordDebt > 0 ? `<div class="cust-meta text-danger">${tr('📌 ថ្ងៃជំពាក់៖ ')}${escapeHtml(r.date || '')} • ${fmtMoney(recordDebt)}</div>` : ''}
               ${paymentDetails}${unknownPayment}
             </div>
           `;
@@ -577,23 +749,23 @@
               <button type="button" class="cust-name customer-name-toggle" data-customer-name="${escapeHtml(c.name)}" aria-expanded="${detailsExpanded}" onclick="toggleCustomerDetails(this)">
                 ${escapeHtml(c.name)} <span aria-hidden="true">${detailsExpanded ? '▾' : '▸'}</span>
               </button>
-                <div class="cust-meta">${c.count} ដង • ថ្ងៃចុងក្រោយ៖ ${c.lastDate}</div>
+                <div class="cust-meta">${c.count}${tr(' ដង • ')}${tr('ថ្ងៃចុងក្រោយ៖')}${c.lastDate}</div>
               </div>
               ${badge}
             </div>
             <div class="card-stats">
-              <div class="stat-box"><span>ហិកតាសរុប</span><strong>${fmtHa(c.ha)}</strong></div>
-              <div class="stat-box"><span>បានបង់</span><strong class="text-success">${fmtMoney(c.paid)}</strong></div>
-              <div class="stat-box"><span>នៅជំពាក់</span><strong class="text-danger">${fmtMoney(debt)}</strong></div>
+              <div class="stat-box"><span>${tr('ហិកតាសរុប')}</span><strong>${fmtHa(c.ha)}</strong></div>
+              <div class="stat-box"><span>${tr('បានបង់')}</span><strong class="text-success">${fmtMoney(c.paid)}</strong></div>
+              <div class="stat-box"><span>${tr('នៅជំពាក់')}</span><strong class="text-danger">${fmtMoney(debt)}</strong></div>
             </div>
             <div class="customer-details${detailsExpanded ? ' open' : ''}">
-              <div style="font-size:0.78rem; font-weight:700;">ព័ត៌មានលម្អិតតាមថ្ងៃ</div>
+              <div style="font-size:0.78rem; font-weight:700;">${tr('ព័ត៌មានលម្អិតតាមថ្ងៃ')}</div>
               ${history}
             </div>
             <div class="card-actions">
-              <button class="btn btn-primary btn-sm flex-1" onclick="openSprayModal('${safeName}')">➕ បាញ់បន្ថែម</button>
-              ${debt > 0 ? `<button class="btn btn-success btn-sm flex-1" onclick="openPayModal('${safeName}', ${debt})">💵 សងលុយ</button>` : ''}
-              <button class="btn btn-outline btn-sm" onclick="copyReceipt('${safeName}')">📋 ចម្លង</button>
+              <button class="btn btn-primary btn-sm flex-1" onclick="openSprayModal('${safeName}')">${tr('➕ បាញ់បន្ថែម')}</button>
+              ${debt > 0 ? `<button class="btn btn-success btn-sm flex-1" onclick="openPayModal('${safeName}', ${debt})">${tr('💵 សងលុយ')}</button>` : ''}
+              <button class="btn btn-outline btn-sm" onclick="copyReceipt('${safeName}')">${tr('📋 ចម្លង')}</button>
             </div>
           </div>
         `;
@@ -601,7 +773,7 @@
     } else {
       container.innerHTML = list.map(r => {
         const debt = Math.max(0, r.total - r.paid);
-        const badge = debt <= 0 ? `<span class="badge badge-paid">បង់រួច</span>` : (r.paid > 0 ? `<span class="badge badge-partial">បង់ខ្លះ</span>` : `<span class="badge badge-debt">ជំពាក់</span>`);
+        const badge = debt <= 0 ? `<span class="badge badge-paid">${tr('បង់រួច')}</span>` : (r.paid > 0 ? `<span class="badge badge-partial">${tr('បង់ខ្លះ')}</span>` : `<span class="badge badge-debt">${tr('ជំពាក់')}</span>`);
         return `
           <div class="item-card">
             <div class="card-head">
@@ -613,23 +785,24 @@
               ${badge}
             </div>
             <div class="card-stats">
-              <div class="stat-box"><span>សរុប</span><strong>${fmtMoney(r.total)}</strong></div>
-              <div class="stat-box"><span>បានបង់</span><strong class="text-success">${fmtMoney(r.paid)}</strong></div>
-              <div class="stat-box"><span>ជំពាក់</span><strong class="text-danger">${fmtMoney(debt)}</strong></div>
+              <div class="stat-box"><span>${tr('សរុប')}</span><strong>${fmtMoney(r.total)}</strong></div>
+              <div class="stat-box"><span>${tr('បានបង់')}</span><strong class="text-success">${fmtMoney(r.paid)}</strong></div>
+              <div class="stat-box"><span>${tr('ជំពាក់')}</span><strong class="text-danger">${fmtMoney(debt)}</strong></div>
             </div>
             <div class="card-actions">
-              <button class="btn btn-outline btn-sm flex-1" onclick="editRecord(${r.id})">✏️ កែប្រែ</button>
-              <button class="btn btn-danger btn-sm" onclick="deleteRecord(${r.id})">🗑️ លុប</button>
+              <button class="btn btn-outline btn-sm flex-1" onclick="editRecord(${r.id})">${tr('✏️ កែប្រែ')}</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteRecord(${r.id})">${tr('🗑️ លុប')}</button>
             </div>
           </div>
         `;
       }).join('');
     }
+    applyLanguage();
   }
 
   function openSprayModal(prefillName = '') {
     document.getElementById('editRecordId').value = '';
-    document.getElementById('sprayModalTitle').textContent = '➕ កត់ត្រាការបាញ់ថ្នាំ';
+    document.getElementById('sprayModalTitle').textContent = tr('➕ កត់ត្រាការបាញ់ថ្នាំ');
     document.getElementById('custName').value = prefillName;
     document.getElementById('recordDate').value = today;
     document.getElementById('hectares').value = 1;
@@ -680,7 +853,7 @@
     document.getElementById('previewTotal').textContent = fmtMoney(total);
     if (document.getElementById('payStatus').value === 'partial') {
       const paid = parseFloat(document.getElementById('paidAmount').value) || 0;
-      document.getElementById('remainPreview').textContent = 'នៅជំពាក់៖ ' + fmtMoney(Math.max(0, total - paid));
+      document.getElementById('remainPreview').textContent = `${tr('នៅជំពាក់៖')} ${fmtMoney(Math.max(0, total - paid))}`;
     }
   }
 
@@ -698,7 +871,7 @@
     const note = document.getElementById('recordNote').value.trim();
 
     if (!name || !date || hectares <= 0 || rate <= 0) {
-      showToast('⚠️ សូមបំពេញឈ្មោះ ថ្ងៃ ហិកតា និងតម្លៃឱ្យបានត្រឹមត្រូវ');
+      showToast(`⚠️ ${tr('សូមបំពេញឈ្មោះ ថ្ងៃ ហិកតា និងតម្លៃឱ្យបានត្រឹមត្រូវ')}`);
       return;
     }
 
@@ -711,7 +884,7 @@
         if (paid > previousPaid) {
           const paymentDate = document.getElementById('paymentDate').value;
           if (!paymentDate) {
-            showToast('⚠️ សូមបញ្ចូលថ្ងៃសងប្រាក់');
+            showToast(`⚠️ ${tr('សូមបញ្ចូលថ្ងៃសងប្រាក់')}`);
             return;
           }
           payments.push({ amount: paid - previousPaid, date: paymentDate });
@@ -728,18 +901,18 @@
         }
         records[idx] = { ...existing, name, date, hectares, rate, total, paid, note, payments };
       }
-      showToast('✅ បានកែប្រែទិន្នន័យរួចរាល់');
+      showToast(`✅ ${tr('បានកែប្រែទិន្នន័យរួចរាល់')}`);
     } else {
       const paymentDate = document.getElementById('paymentDate').value;
       if (paid > 0 && !paymentDate) {
-        showToast('⚠️ សូមបញ្ចូលថ្ងៃសងប្រាក់');
+        showToast(`⚠️ ${tr('សូមបញ្ចូលថ្ងៃសងប្រាក់')}`);
         return;
       }
       records.push({
         id: Date.now(), name, date, hectares, rate, total, paid, note,
         payments: paid > 0 ? [{ amount: paid, date: paymentDate }] : []
       });
-      showToast('✅ បានរក្សាទុកការកត់ត្រាថ្មី');
+      showToast(`✅ ${tr('បានរក្សាទុកការកត់ត្រាថ្មី')}`);
     }
     persist();
     closeModal('sprayModal');
@@ -750,7 +923,7 @@
     const r = records.find(x => x.id === id);
     if (!r) return;
     document.getElementById('editRecordId').value = r.id;
-    document.getElementById('sprayModalTitle').textContent = '✏️ កែប្រែការកត់ត្រា';
+    document.getElementById('sprayModalTitle').textContent = tr('✏️ កែប្រែការកត់ត្រា');
     document.getElementById('custName').value = r.name;
     document.getElementById('recordDate').value = r.date;
     document.getElementById('hectares').value = r.hectares;
@@ -770,17 +943,17 @@
   }
 
   function deleteRecord(id) {
-    if (!confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?')) return;
+    if (!confirm(tr('តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?'))) return;
     records = records.filter(r => r.id !== id);
     persist();
     renderAll();
-    showToast('🗑️ បានលុបទិន្នន័យ');
+    showToast(`🗑️ ${tr('បានលុបទិន្នន័យ')}`);
   }
 
   function openPayModal(name, debt) {
     currentDebtBalance = debt;
     document.getElementById('payCustName').value = name;
-    document.getElementById('payModalInfo').innerHTML = `អតិថិជន៖ <strong>${escapeHtml(name)}</strong><br>ទឹកប្រាក់នៅជំពាក់៖ <strong class="text-danger">${fmtMoney(debt)}</strong>`;
+    document.getElementById('payModalInfo').innerHTML = `${tr('អតិថិជន៖ ')}<strong>${escapeHtml(name)}</strong><br>${tr('ទឹកប្រាក់នៅជំពាក់៖ ')}<strong class="text-danger">${fmtMoney(debt)}</strong>`;
     document.getElementById('quickPayAmount').value = debt;
     document.getElementById('quickPayDate').value = today;
     document.getElementById('payModal').classList.add('open');
@@ -794,9 +967,9 @@
     const name = document.getElementById('payCustName').value;
     let amount = parseFloat(document.getElementById('quickPayAmount').value) || 0;
     const paymentDate = document.getElementById('quickPayDate').value;
-    if (amount <= 0) { showToast('⚠️ សូមបញ្ចូលចំនួនប្រាក់សង'); return; }
-    if (amount > currentDebtBalance) { showToast('⚠️ ចំនួនប្រាក់សងលើសប្រាក់ដែលនៅជំពាក់'); return; }
-    if (!paymentDate) { showToast('⚠️ សូមបញ្ចូលថ្ងៃសងប្រាក់'); return; }
+    if (amount <= 0) { showToast(`⚠️ ${tr('សូមបញ្ចូលចំនួនប្រាក់សង')}`); return; }
+    if (amount > currentDebtBalance) { showToast(`⚠️ ${tr('ចំនួនប្រាក់សងលើសប្រាក់ដែលនៅជំពាក់')}`); return; }
+    if (!paymentDate) { showToast(`⚠️ ${tr('សូមបញ្ចូលថ្ងៃសងប្រាក់')}`); return; }
 
     records.filter(r => r.name === name && r.paid < r.total).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => {
       if (amount <= 0) return;
@@ -810,7 +983,7 @@
     persist();
     closeModal('payModal');
     renderAll();
-    showToast('✅ បានកត់ត្រាការសងប្រាក់រួចរាល់');
+    showToast(`✅ ${tr('បានកត់ត្រាការសងប្រាក់រួចរាល់')}`);
   }
 
   function copyReceipt(name) {
@@ -819,7 +992,15 @@
     const total = list.reduce((s, r) => s + Number(r.total || 0), 0);
     const paid = list.reduce((s, r) => s + Number(r.paid || 0), 0);
     const debt = Math.max(0, total - paid);
-    const text = `🧾 វិក្កយបត្រ៖ ម៉ាឡែន ដ្រូនបាញ់ថ្នាំ
+    const text = language === 'en'
+      ? `🧾 ${tr('វិក្កយបត្រ៖ ម៉ាឡែន ដ្រូនបាញ់ថ្នាំ')}
+${tr('អតិថិជន៖ ')}${name}
+${tr('ហិកតាសរុប៖')} ${fmtHa(ha)}
+${tr('ទឹកប្រាក់សរុប៖')} ${fmtMoney(total)}
+${tr('បានបង់រួច៖')} ${fmtMoney(paid)}
+${tr('នៅជំពាក់៖')} ${fmtMoney(debt)}
+${tr('សូមអរគុណ!')}`
+      : `🧾 វិក្កយបត្រ៖ ម៉ាឡែន ដ្រូនបាញ់ថ្នាំ
 អតិថិជន៖ ${name}
 ហិកតាសរុប៖ ${fmtHa(ha)}
 ទឹកប្រាក់សរុប៖ ${fmtMoney(total)}
@@ -827,9 +1008,9 @@
 នៅជំពាក់៖ ${fmtMoney(debt)}
 សូមអរគុណ!`;
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(() => showToast('📋 បានចម្លងវិក្កយបត្រសម្រាប់ Telegram/Messenger'));
+      navigator.clipboard.writeText(text).then(() => showToast(`📋 ${tr('📋 បានចម្លងវិក្កយបត្រសម្រាប់ Telegram/Messenger')}`));
     } else {
-      prompt('ចម្លងវិក្កយបត្រនេះ៖', text);
+      prompt(tr('ចម្លងវិក្កយបត្រនេះ៖'), text);
     }
   }
 
@@ -845,7 +1026,35 @@
     a.href = URL.createObjectURL(blob);
     a.download = filename;
     a.click();
-    showToast('💾 បានទាញយកឯកសារ Backup');
+    showToast(`💾 ${tr('💾 បានទាញយកឯកសារ Backup')}`);
+  }
+
+  async function shareAllData() {
+    if (!records.length) {
+      showToast(tr('មិនទាន់មានទិន្នន័យសម្រាប់ចែករំលែកទេ'));
+      return;
+    }
+    if (!confirm(tr('📤 ចែករំលែកទិន្នន័យនេះទៅ Telegram? វារួមមានឈ្មោះអតិថិជន និងព័ត៌មានបំណុលទាំងអស់។ សូមផ្ញើតែទៅមនុស្សដែលអ្នកទុកចិត្ត។'))) return;
+
+    const filename = `malen-drone-backup-${today}.json`;
+    const contents = JSON.stringify(records, null, 2);
+    if (window.AndroidBackup && window.AndroidBackup.shareBackup) {
+      window.AndroidBackup.shareBackup(filename, contents);
+      return;
+    }
+
+    const file = typeof File === 'undefined' ? null : new File([contents], filename, { type: 'application/json' });
+    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: tr('📤 ចែករំលែកទិន្នន័យទាំងអស់') });
+      } catch (error) {
+        if (error.name !== 'AbortError') throw error;
+      }
+      return;
+    }
+
+    exportBackup();
+    showToast(tr('មិនអាចចែករំលែកបានទេ សូម Export JSON ហើយភ្ជាប់ឯកសារទៅ Telegram'));
   }
 
   function importBackup(e) {
@@ -860,24 +1069,25 @@
           persist();
           renderAll();
           closeModal('settingsModal');
-          showToast('✅ បាននាំចូលទិន្នន័យជោគជ័យ');
+          showToast(`✅ ${tr('បាននាំចូលទិន្នន័យជោគជ័យ')}`);
         }
       } catch {
-        showToast('❌ ឯកសារ Backup មិនត្រឹមត្រូវ');
+        showToast(`❌ ${tr('ឯកសារ Backup មិនត្រឹមត្រូវ')}`);
       }
     };
     reader.readAsText(file);
   }
 
   function clearAllData() {
-    if (!confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យទាំងអស់មែនទេ? សូម Backup ជាមុន!')) return;
+    if (!confirm(tr('តើអ្នកពិតជាចង់លុបទិន្នន័យទាំងអស់មែនទេ? សូម Backup ជាមុន!'))) return;
     records = [];
     persist();
     renderAll();
     closeModal('settingsModal');
-    showToast('🗑️ បានលុបទិន្នន័យទាំងអស់');
+    showToast(`🗑️ ${tr('បានលុបទិន្នន័យទាំងអស់')}`);
   }
 
+  applyLanguage();
   renderAll();
 
   if ('serviceWorker' in navigator) {

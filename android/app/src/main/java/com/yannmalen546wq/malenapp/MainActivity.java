@@ -2,6 +2,7 @@ package com.yannmalen546wq.malenapp;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -16,6 +17,8 @@ import android.widget.Toast;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
@@ -158,6 +161,38 @@ public final class MainActivity extends Activity {
                 } catch (ActivityNotFoundException e) {
                     pendingBackup = null;
                     Toast.makeText(MainActivity.this, "មិនអាចបើកកម្មវិធីរក្សាទុកឯកសារបានទេ", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void shareBackup(String filename, String contents) {
+            runOnUiThread(() -> {
+                try {
+                    File shareDirectory = new File(getCacheDir(), "shared-backups");
+                    if (!shareDirectory.exists() && !shareDirectory.mkdirs()) {
+                        throw new IOException("Unable to create temporary backup folder");
+                    }
+                    String safeFilename = filename.replaceAll("[^A-Za-z0-9._-]", "_");
+                    File backup = new File(shareDirectory, safeFilename);
+                    try (FileOutputStream output = new FileOutputStream(backup)) {
+                        output.write(contents.getBytes(StandardCharsets.UTF_8));
+                    }
+
+                    Uri uri = new Uri.Builder()
+                            .scheme("content")
+                            .authority(getPackageName() + ".backup-share")
+                            .appendPath("backup")
+                            .appendPath(safeFilename)
+                            .build();
+                    Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                    shareIntent.setType("application/json");
+                    shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
+                    shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    shareIntent.setClipData(ClipData.newUri(getContentResolver(), safeFilename, uri));
+                    startActivity(Intent.createChooser(shareIntent, "Share app data"));
+                } catch (IOException | ActivityNotFoundException e) {
+                    Toast.makeText(MainActivity.this, "បរាជ័យក្នុងការចែករំលែក: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
         }
