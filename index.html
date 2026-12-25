@@ -490,7 +490,26 @@
     messagingSenderId: '38076428365',
     appId: '1:38076428365:web:3a18fe5f81e044e5aeac04'
   };
-  let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  const nativeDb = window.AndroidDB;
+  function loadLocalRecords() {
+    // Android app: records live in native SQLite; the first run migrates existing localStorage data.
+    if (nativeDb) {
+      try {
+        if (nativeDb.isInitialized()) return JSON.parse(nativeDb.getRecords());
+        const legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (nativeDb.saveRecords(JSON.stringify(legacy))) return legacy;
+      } catch (error) { console.error('Local database unavailable', error); }
+    }
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  }
+  function saveLocalRecords(list = records) {
+    const json = JSON.stringify(list);
+    localStorage.setItem(STORAGE_KEY, json);
+    if (nativeDb) {
+      try { nativeDb.saveRecords(json); } catch (error) { console.error('Local database save failed', error); }
+    }
+  }
+  let records = loadLocalRecords();
   let language = localStorage.getItem(LANGUAGE_KEY) || 'km';
   let currentPeriod = 'day';
   let currentTab = 'customers';
@@ -742,7 +761,7 @@
   }
 
   function persist() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    saveLocalRecords();
     if (currentUser) {
       localStorage.setItem(accountRecordsKey(currentUser.uid), JSON.stringify(records));
       localStorage.setItem(OWNER_KEY, currentUser.uid);
@@ -1035,7 +1054,7 @@
       records = mergeRecords(localRecords, cloudRecords);
       localStorage.setItem(OWNER_KEY, user.uid);
       localStorage.setItem(accountRecordsKey(user.uid), JSON.stringify(records));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      saveLocalRecords();
       cloudReady = true;
       renderAll();
       await syncCloudData();
@@ -1082,7 +1101,7 @@
       .filter(record => tombstones.has(String(record.id)) && Number(record.updatedAt || 0) > tombstones.get(String(record.id)))
       .map(record => String(record.id));
     records = mergedRecords;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    saveLocalRecords();
     localStorage.setItem(accountRecordsKey(uid), JSON.stringify(records));
 
     const allOperations = [
@@ -1145,7 +1164,7 @@
       localStorage.setItem(accountRecordsKey(uid), JSON.stringify(records));
       await firebaseModules.auth.signOut(firebaseAuth);
       localStorage.removeItem(OWNER_KEY);
-      localStorage.setItem(STORAGE_KEY, '[]');
+      saveLocalRecords([]);
       records = [];
       cloudReady = false;
       renderAll();

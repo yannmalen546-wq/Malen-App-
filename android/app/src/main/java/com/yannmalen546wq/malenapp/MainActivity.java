@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileChooserCallback;
     private String pendingBackup;
+    private LocalDatabase localDatabase;
 
     private static boolean shouldLoadInWebView(Uri uri) {
         if (!"https".equals(uri.getScheme())) return false;
@@ -64,6 +65,8 @@ public final class MainActivity extends Activity {
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
         webView.addJavascriptInterface(new BackupBridge(), "AndroidBackup");
+        localDatabase = new LocalDatabase(this);
+        webView.addJavascriptInterface(localDatabase, "AndroidDB");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -162,6 +165,9 @@ public final class MainActivity extends Activity {
         if (webView != null) {
             webView.destroy();
             webView = null;
+        }
+        if (localDatabase != null) {
+            localDatabase.close();
         }
         super.onDestroy();
     }
