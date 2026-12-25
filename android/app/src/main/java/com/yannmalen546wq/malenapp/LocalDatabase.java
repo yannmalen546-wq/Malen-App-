@@ -4,12 +4,16 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.webkit.JavascriptInterface;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.Set;
 
 /** On-device SQLite storage for customer/work records, exposed to the WebView. */
 final class LocalDatabase extends SQLiteOpenHelper {
@@ -58,10 +62,17 @@ final class LocalDatabase extends SQLiteOpenHelper {
         try {
             JSONArray array = new JSONArray(json);
             db.delete("records", null, null);
+            Set<String> usedIds = new HashSet<>();
             for (int i = 0; i < array.length(); i++) {
                 JSONObject record = array.getJSONObject(i);
                 ContentValues values = new ContentValues();
-                values.put("id", record.optString("id", String.valueOf(i)));
+                String id = record.optString("id", String.valueOf(i));
+                // Duplicate ids must not overwrite each other and silently lose records.
+                if (!usedIds.add(id)) {
+                    id = id + "#" + i;
+                    usedIds.add(id);
+                }
+                values.put("id", id);
                 values.put("position", i);
                 values.put("data", record.toString());
                 db.insertWithOnConflict("records", null, values, SQLiteDatabase.CONFLICT_REPLACE);
@@ -72,7 +83,7 @@ final class LocalDatabase extends SQLiteOpenHelper {
             db.insertWithOnConflict("meta", null, meta, SQLiteDatabase.CONFLICT_REPLACE);
             db.setTransactionSuccessful();
             return true;
-        } catch (JSONException e) {
+        } catch (JSONException | SQLiteException e) {
             return false;
         } finally {
             db.endTransaction();

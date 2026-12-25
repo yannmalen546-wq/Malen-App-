@@ -1140,7 +1140,7 @@ ${tr('សូមអរគុណ!')}`
   idbLoad().then(stored => {
     if (!records.length && Array.isArray(stored) && stored.length) {
       records = stored;
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (error) { /* ignore */ }
+      saveLocalRecords(records);
       renderAll();
     } else if (records.length) {
       idbSave(records);
