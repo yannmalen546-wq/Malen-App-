@@ -502,9 +502,36 @@
     }
     return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
   }
+  // IndexedDB mirror: durable offline copy that survives localStorage quota/eviction issues.
+  const IDB_NAME = 'malen_app', IDB_STORE = 'kv';
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  function idbSave(list) {
+    return idbOpen().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(JSON.parse(JSON.stringify(list)), STORAGE_KEY);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    })).catch(error => console.error('IndexedDB save failed', error));
+  }
+  function idbLoad() {
+    return idbOpen().then(db => new Promise((resolve, reject) => {
+      const req = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(STORAGE_KEY);
+      req.onsuccess = () => { db.close(); resolve(req.result); };
+      req.onerror = () => { db.close(); reject(req.error); };
+    }));
+  }
   function saveLocalRecords(list = records) {
     const json = JSON.stringify(list);
-    localStorage.setItem(STORAGE_KEY, json);
+    try { localStorage.setItem(STORAGE_KEY, json); } catch (error) { console.error('localStorage save failed', error); }
+    idbSave(list);
     if (nativeDb) {
       try { nativeDb.saveRecords(json); } catch (error) { console.error('Local database save failed', error); }
     }
@@ -1626,6 +1653,16 @@ ${tr('សូមអរគុណ!')}`
 
   applyLanguage();
   renderAll();
+  // Restore from IndexedDB if localStorage was cleared; otherwise seed IndexedDB from localStorage.
+  idbLoad().then(stored => {
+    if (!records.length && Array.isArray(stored) && stored.length) {
+      records = stored;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (error) { /* ignore */ }
+      renderAll();
+    } else if (records.length) {
+      idbSave(records);
+    }
+  }).catch(error => console.error('IndexedDB load failed', error));
   updateAccountControls();
   ensureFirebase().catch(error => {
     console.error('Firebase initialization failed:', error);
