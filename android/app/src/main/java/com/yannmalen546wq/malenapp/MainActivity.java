@@ -5,10 +5,15 @@ import android.app.AlertDialog;
 import android.webkit.JsResult;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -125,6 +130,61 @@ public final class MainActivity extends Activity {
 
         setContentView(webView);
         webView.loadUrl(APP_URL);
+        autoBackup();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        autoBackup();
+    }
+
+    /** Writes the latest records to Downloads/MalenApp/malen-auto-backup.json on open and close. */
+    private void autoBackup() {
+        final LocalDatabase db = localDatabase;
+        if (db == null) return;
+        new Thread(() -> {
+            try {
+                String json = db.getRecords();
+                if ("[]".equals(json)) return; // never overwrite a good backup with an empty one
+                writeAutoBackup(json);
+            } catch (Exception ignored) {
+            }
+        }).start();
+    }
+
+    private void writeAutoBackup(String json) throws IOException {
+        final String name = "malen-auto-backup.json";
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            File dir = getExternalFilesDir(null);
+            if (dir == null) return;
+            try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
+                out.write(bytes);
+            }
+            return;
+        }
+        ContentResolver resolver = getContentResolver();
+        Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        Uri target = null;
+        try (Cursor c = resolver.query(collection, new String[]{MediaStore.Downloads._ID},
+                MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + " LIKE ?",
+                new String[]{name, Environment.DIRECTORY_DOWNLOADS + "/MalenApp%"}, null)) {
+            if (c != null && c.moveToFirst()) {
+                target = Uri.withAppendedPath(collection, String.valueOf(c.getLong(0)));
+            }
+        }
+        if (target == null) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            values.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+            values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MalenApp");
+            target = resolver.insert(collection, values);
+        }
+        if (target == null) return;
+        try (OutputStream out = resolver.openOutputStream(target, "wt")) {
+            if (out != null) out.write(bytes);
+        }
     }
 
     @Override
