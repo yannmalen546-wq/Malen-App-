@@ -7,6 +7,7 @@
   <title>ម៉ាឡែន - កត់ត្រាការងារដ្រូន & បំណុល</title>
   <meta name="description" content="កម្មវិធីកត់ត្រាការងារដ្រូន ផ្ទៃដី និងបំណុលអតិថិជន។">
   <link rel="manifest" href="manifest.webmanifest">
+  <script async src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1147,6 +1148,11 @@ ${tr('សូមអរគុណ!')}`
 
   applyLanguage();
   renderAll();
+  // Telegram Mini App: fill the screen when opened from a bot button/link.
+  window.addEventListener('load', () => {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+  });
   // Restore from IndexedDB if localStorage was cleared; otherwise seed IndexedDB from localStorage.
   idbLoad().then(stored => {
     if (!records.length && Array.isArray(stored) && stored.length) {
