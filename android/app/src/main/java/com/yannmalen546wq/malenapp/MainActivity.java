@@ -38,15 +38,7 @@ public final class MainActivity extends Activity {
     private static boolean shouldLoadInWebView(Uri uri) {
         if (!"https".equals(uri.getScheme())) return false;
         String host = uri.getHost();
-        String path = uri.getPath();
         if (APP_HOST.equals(host)) return true;
-        if ("malen-app.firebaseapp.com".equals(host)) {
-            return path != null && path.startsWith("/__/auth/");
-        }
-        if ("www.google.com".equals(host) || "www.recaptcha.net".equals(host) ||
-                "recaptcha.net".equals(host) || "www.gstatic.com".equals(host)) {
-            return path != null && path.startsWith("/recaptcha/");
-        }
         return false;
     }
 
