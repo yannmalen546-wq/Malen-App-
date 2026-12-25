@@ -8,7 +8,11 @@
   <meta name="description" content="កម្មវិធីកត់ត្រាការងារដ្រូន ផ្ទៃដី និងបំណុលអតិថិជន។">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png" type="image/png">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ម៉ាឡែន">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -1065,6 +1069,13 @@ ${tr('សូមអរគុណ!')}`
     const contents = JSON.stringify(records, null, 2);
     if (window.AndroidBackup) {
       window.AndroidBackup.saveBackup(filename, contents);
+      return;
+    }
+    // iOS Safari/standalone ignores a[download]; the share sheet lets the user save to Files.
+    const iosFile = /iPad|iPhone|iPod/.test(navigator.userAgent) && typeof File !== 'undefined'
+      ? new File([contents], filename, { type: 'application/json' }) : null;
+    if (iosFile && navigator.canShare && navigator.canShare({ files: [iosFile] })) {
+      navigator.share({ files: [iosFile] }).catch(() => {});
       return;
     }
     const blob = new Blob([contents], { type: 'application/json' });
