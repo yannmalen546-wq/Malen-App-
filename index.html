@@ -439,33 +439,8 @@
       <button class="close-btn" onclick="closeModal('settingsModal')">✕</button>
     </div>
     <div class="form-group">
-      <h3 style="font-size:0.9rem; margin-bottom:8px;">☁️ គណនី និងការរក្សាទុកលើ Cloud</h3>
-      <p id="cloudAccountStatus" class="cust-meta" style="margin-bottom:8px;">ទិន្នន័យនៅក្នុងទូរស័ព្ទនេះប៉ុណ្ណោះ</p>
-      <label for="authPhone">លេខទូរស័ព្ទ (ទម្រង់អន្តរជាតិ)</label>
-      <input type="tel" id="authPhone" class="input" autocomplete="tel" inputmode="tel" placeholder="+855...">
-      <label for="phonePassword" style="margin-top:8px;">ពាក្យសម្ងាត់ទូរស័ព្ទ</label>
-      <input type="password" id="phonePassword" class="input" autocomplete="current-password" maxlength="128" placeholder="ពាក្យសម្ងាត់ (យ៉ាងតិច ៨ តួ)">
-      <button id="phonePasswordSignInButton" class="btn btn-primary" style="width:100%; padding:11px; margin-top:8px;" onclick="signInWithPhonePassword()">ចូលដោយលេខទូរស័ព្ទ និងពាក្យសម្ងាត់</button>
-      <button id="phonePasswordSetButton" class="btn btn-outline" style="width:100%; padding:11px; margin-top:8px; display:none;" onclick="setPhonePassword()">បង្កើត/កំណត់ពាក្យសម្ងាត់ទូរស័ព្ទ</button>
-      <button id="phoneSendCodeButton" class="btn btn-primary" style="width:100%; padding:11px; margin-top:8px;" onclick="sendPhoneCode()">ផ្ញើលេខកូដ SMS</button>
-      <div id="phoneCodeGroup" style="display:none; margin-top:8px;">
-        <label for="phoneVerificationCode">លេខកូដផ្ទៀងផ្ទាត់</label>
-        <input type="text" id="phoneVerificationCode" class="input" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="123456">
-        <button id="phoneVerifyCodeButton" class="btn btn-success" style="width:100%; padding:11px; margin-top:8px;" onclick="verifyPhoneCode()">ផ្ទៀងផ្ទាត់ និងចូល</button>
-      </div>
-      <div id="recaptcha-container"></div>
-      <label for="authEmail" style="margin-top:12px;">Email</label>
-      <input type="email" id="authEmail" class="input" autocomplete="email" placeholder="អ៊ីមែល">
-      <label for="authPassword" style="margin-top:8px;">Password</label>
-      <input type="password" id="authPassword" class="input" autocomplete="current-password" placeholder="ពាក្យសម្ងាត់">
-      <button id="emailCreateButton" class="btn btn-primary" style="width:100%; padding:11px; margin-top:8px;" onclick="createEmailAccount()">បង្កើតគណនី Email</button>
-      <button id="emailSignInButton" class="btn btn-outline" style="width:100%; padding:11px; margin-top:8px;" onclick="signInWithEmail()">ចូលដោយ Email</button>
-      <button id="facebookSignInButton" class="btn btn-outline" style="width:100%; padding:11px; margin-top:8px;" onclick="signInWithFacebook()">ចូលដោយ Facebook</button>
-      <button id="telegramSignInButton" class="btn btn-outline" style="width:100%; padding:11px; margin-top:8px;" onclick="signInWithTelegram()">ចូលដោយ Telegram</button>
-      <button id="signOutButton" class="btn btn-danger" style="width:100%; padding:11px; margin-top:8px; display:none;" onclick="signOutAccount()">ចាកចេញ</button>
-      <p class="cust-meta" style="margin:8px 0 14px;">បើកគណនីថ្មី ឬភ្លេចពាក្យសម្ងាត់ សូមផ្ទៀងផ្ទាត់លេខទូរស័ព្ទដោយ SMS ជាមុន។ ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៨ តួ។</p>
       <p style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">
-        ទិន្នន័យត្រូវបានរក្សាទុកក្នុងទូរស័ព្ទ។ បន្ទាប់ពីចូលគណនី វានឹងធ្វើសមកាលកម្មទៅ Firebase Cloud របស់គណនីនោះ។ សូម Backup ទុកជាប្រចាំ។
+        ទិន្នន័យត្រូវបានរក្សាទុកក្នុងទូរស័ព្ទនេះ (Local database) ប្រើបានដោយគ្មានអ៊ីនធឺណិត។ សូម Backup ទុកជាប្រចាំ។
       </p>
       <button class="btn btn-primary" style="width:100%; padding:12px; margin-bottom:10px;" onclick="exportBackup()">💾 ទាញយកទិន្នន័យ (Export JSON)</button>
       <label class="btn btn-outline" style="width:100%; padding:12px; margin-bottom:10px;">
@@ -481,15 +456,6 @@
 <script>
   const STORAGE_KEY = 'malen_drone_debt_records_v1';
   const LANGUAGE_KEY = 'malen_app_language_v1';
-  const OWNER_KEY = 'malen_cloud_owner_uid_v1';
-  const FIREBASE_CONFIG = {
-    apiKey: 'AIzaSyARTp2DhXRjnUXE01VrLrPkmfLNv0Xc0Vc',
-    authDomain: 'malen-app.firebaseapp.com',
-    projectId: 'malen-app',
-    storageBucket: 'malen-app.firebasestorage.app',
-    messagingSenderId: '38076428365',
-    appId: '1:38076428365:web:3a18fe5f81e044e5aeac04'
-  };
   const nativeDb = window.AndroidDB;
   function loadLocalRecords() {
     // Android app: records live in native SQLite; the first run migrates existing localStorage data.
@@ -543,19 +509,6 @@
   let selectedRate = 40000;
   let currentDebtBalance = 0;
   let expandedCustomerName = '';
-  let firebaseLoadPromise;
-  let firebaseApp;
-  let firebaseAuth;
-  let firestore;
-  let firebaseFunctions;
-  let firebaseModules;
-  let currentUser = null;
-  let cloudReady = false;
-  let cloudSyncTimer;
-  let phoneConfirmationResult = null;
-  let phoneRecaptchaVerifier = null;
-  let pendingPhoneLink = false;
-
   const translations = {
     'ម៉ាឡែន - កត់ត្រាការងារដ្រូន & បំណុល': 'Malen - Drone Work & Debts',
     'គណនាហិកតា 40,000៛ & 35,000៛ (Offline Auto-Save)': 'Hectare rates 40,000៛ & 35,000៛ (Offline Auto-Save)',
@@ -671,7 +624,7 @@
     'ចាកចេញ': 'Sign out',
     'អ្នកផ្តល់ការចូលគណនីទាំងនេះត្រូវបើកក្នុង Firebase ជាមុន។': 'Enable these sign-in providers in Firebase first.',
     'ការចូលតាមលេខទូរស័ព្ទត្រូវការអ៊ីនធឺណិត និងកូដ SMS។ សូមបើក Phone provider ក្នុង Firebase ជាមុន។': 'Phone sign-in requires internet and an SMS code. Enable the Phone provider in Firebase first.',
-    'ទិន្នន័យត្រូវបានរក្សាទុកក្នុងទូរស័ព្ទ។ បន្ទាប់ពីចូលគណនី វានឹងធ្វើសមកាលកម្មទៅ Firebase Cloud របស់គណនីនោះ។ សូម Backup ទុកជាប្រចាំ។': 'Data is saved on this phone. After you sign in, it syncs to that account’s Firebase Cloud. Keep exporting backups regularly.',
+    'ទិន្នន័យត្រូវបានរក្សាទុកក្នុងទូរស័ព្ទនេះ (Local database) ប្រើបានដោយគ្មានអ៊ីនធឺណិត។ សូម Backup ទុកជាប្រចាំ។': 'Data is saved on this phone (local database) and works offline. Keep exporting backups regularly.',
     'ភ្ជាប់ Cloud រួច': 'Cloud connected',
     'កំពុងរក្សាទុកលើ Cloud...': 'Syncing to cloud...',
     'កំពុងទាញទិន្នន័យពី Cloud...': 'Loading cloud data...',
@@ -789,415 +742,8 @@
 
   function persist() {
     saveLocalRecords();
-    if (currentUser) {
-      localStorage.setItem(accountRecordsKey(currentUser.uid), JSON.stringify(records));
-      localStorage.setItem(OWNER_KEY, currentUser.uid);
-      if (cloudReady) scheduleCloudSync();
-    }
     const locale = language === 'en' ? 'en-US' : 'km-KH';
     document.getElementById('saveStatus').textContent = `✅ ${tr('បានរក្សាទុកស្វ័យប្រវត្តិ')} (${new Date().toLocaleTimeString(locale, {hour:'2-digit', minute:'2-digit'})})`;
-  }
-
-  function accountRecordsKey(uid) { return `${STORAGE_KEY}:user:${uid}`; }
-  function pendingDeletesKey(uid) { return `${STORAGE_KEY}:deleted:${uid}`; }
-
-  async function ensureFirebase() {
-    if (!firebaseLoadPromise) {
-      firebaseLoadPromise = Promise.all([
-        import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js'),
-        import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js'),
-        import('https://www.gstatic.com/firebasejs/11.6.0/firebase-functions.js')
-      ]).then(async ([appModule, authModule, firestoreModule, functionsModule]) => {
-        firebaseModules = { auth: authModule, firestore: firestoreModule, functions: functionsModule };
-        firebaseApp = appModule.getApps().length
-          ? appModule.getApp()
-          : appModule.initializeApp(FIREBASE_CONFIG);
-        firebaseAuth = authModule.getAuth(firebaseApp);
-        firestore = firestoreModule.getFirestore(firebaseApp);
-        firebaseFunctions = functionsModule.getFunctions(firebaseApp);
-        await authModule.setPersistence(firebaseAuth, authModule.browserLocalPersistence);
-        authModule.onAuthStateChanged(firebaseAuth, handleAuthStateChange);
-        return firebaseApp;
-      }).catch(error => {
-        firebaseLoadPromise = null;
-        throw error;
-      });
-    }
-    return firebaseLoadPromise;
-  }
-
-  function setCloudStatus(message) {
-    document.getElementById('cloudAccountStatus').textContent = message;
-  }
-
-  function updateAccountControls() {
-    const signedIn = Boolean(currentUser);
-    document.getElementById('signOutButton').style.display = signedIn ? 'block' : 'none';
-    document.getElementById('phonePasswordSignInButton').style.display = signedIn ? 'none' : 'block';
-    document.getElementById('phonePasswordSetButton').style.display = signedIn && currentUser.phoneNumber ? 'block' : 'none';
-    document.getElementById('phoneSendCodeButton').style.display = signedIn && currentUser.phoneNumber ? 'none' : 'block';
-    document.getElementById('phoneSendCodeButton').textContent = tr(signedIn ? 'ភ្ជាប់លេខទូរស័ព្ទទៅគណនីនេះ' : 'ផ្ញើលេខកូដ SMS');
-    document.getElementById('phoneVerifyCodeButton').textContent = tr(signedIn ? 'ផ្ទៀងផ្ទាត់ និងភ្ជាប់' : 'ផ្ទៀងផ្ទាត់ និងចូល');
-    document.getElementById('emailCreateButton').textContent = tr(signedIn ? 'ភ្ជាប់ Email ទៅគណនីនេះ' : 'បង្កើតគណនី Email');
-    document.getElementById('emailSignInButton').style.display = signedIn ? 'none' : 'block';
-    document.getElementById('facebookSignInButton').textContent = tr(signedIn ? 'ភ្ជាប់ Facebook ទៅគណនីនេះ' : 'ចូលដោយ Facebook');
-    document.getElementById('telegramSignInButton').textContent = tr(signedIn ? 'ភ្ជាប់ Telegram ទៅគណនីនេះ' : 'ចូលដោយ Telegram');
-    document.getElementById('authPassword').autocomplete = signedIn ? 'new-password' : 'current-password';
-    document.getElementById('phonePassword').autocomplete = signedIn ? 'new-password' : 'current-password';
-  }
-
-  function firebaseErrorMessage(error) {
-    console.error('Firebase operation failed:', error);
-    if (error.code === 'auth/operation-not-allowed') return tr('អ្នកផ្តល់ការចូលនេះមិនទាន់បើកក្នុង Firebase ទេ');
-    if (error.code === 'auth/unauthorized-domain') return `${tr('សូមបន្ថែម domain នេះក្នុង Authorized domains របស់ Firebase')}: ${location.hostname}`;
-    if (error.code === 'auth/invalid-phone-number') return tr('លេខទូរស័ព្ទមិនត្រឹមត្រូវ');
-    if (error.code === 'auth/invalid-verification-code' || error.code === 'auth/code-expired') return tr('លេខកូដផ្ទៀងផ្ទាត់មិនត្រឹមត្រូវ ឬផុតកំណត់');
-    if (error.code === 'auth/captcha-check-failed') return tr('ការផ្ទៀងផ្ទាត់ reCAPTCHA បរាជ័យ សូមសាកម្ដងទៀត');
-    if (error.code === 'auth/too-many-requests' || error.code === 'auth/quota-exceeded') return tr('បានស្នើសុំកូដច្រើនដងពេក សូមរង់ចាំហើយសាកម្ដងទៀត');
-    if (error.code === 'functions/unauthenticated') return tr('លេខទូរស័ព្ទ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ');
-    if (error.code === 'functions/not-found') return tr('សេវាពាក្យសម្ងាត់មិនទាន់ដំណើរការទេ សូមចូលដោយកូដ SMS ឬទាក់ទងអ្នកគ្រប់គ្រងកម្មវិធី');
-    if (error.code === 'functions/invalid-argument') return tr('សូមប្រើពាក្យសម្ងាត់យ៉ាងតិច ៨ តួអក្សរ');
-    if (error.code === 'functions/failed-precondition') return tr('សូមផ្ទៀងផ្ទាត់លេខទូរស័ព្ទដោយ SMS មុនកំណត់ពាក្យសម្ងាត់');
-    if (error.code === 'functions/resource-exhausted') return tr('ការព្យាយាមចូលច្រើនដងពេក សូមរង់ចាំហើយសាកម្ដងទៀត');
-    if (error.code === 'auth/invalid-email') return tr('សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់');
-    if (error.code === 'auth/weak-password') return language === 'en' ? 'Use a password with at least 6 characters.' : 'សូមប្រើពាក្យសម្ងាត់យ៉ាងតិច ៦ តួអក្សរ';
-    if (error.code === 'auth/email-already-in-use') return language === 'en' ? 'This email already has an account. Sign in instead.' : 'អ៊ីមែលនេះមានគណនីរួចហើយ សូមចូលគណនីជំនួស';
-    if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') return language === 'en' ? 'Email or password is incorrect.' : 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ';
-    if (error.code === 'auth/popup-blocked') return language === 'en' ? 'The sign-in window was blocked. Allow pop-ups and try again.' : 'កម្មវិធីបានរារាំងផ្ទាំងចូលគណនី សូមអនុញ្ញាត Pop-up ហើយសាកម្ដងទៀត';
-    if (error.code === 'permission-denied') return language === 'en' ? 'Firestore rules denied access. Check the secure rules for this app.' : 'Firestore បានបដិសេធការចូលប្រើ សូមពិនិត្យ Rules សុវត្ថិភាព';
-    return `${tr('មិនអាចភ្ជាប់ Firebase បានទេ')}: ${error.message || error.code || ''}`;
-  }
-
-  function reportFirebaseError(error) { showToast(`❌ ${firebaseErrorMessage(error)}`); }
-
-  async function signInWithPhonePassword() {
-    const phoneNumber = document.getElementById('authPhone').value.trim();
-    const password = document.getElementById('phonePassword').value;
-    if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber) || !password) {
-      showToast(tr('សូមបញ្ចូលលេខទូរស័ព្ទ និងពាក្យសម្ងាត់'));
-      return;
-    }
-    const button = document.getElementById('phonePasswordSignInButton');
-    button.disabled = true;
-    try {
-      await ensureFirebase();
-      const login = firebaseModules.functions.httpsCallable(firebaseFunctions, 'loginWithPhonePassword');
-      const result = await login({ phoneNumber, password });
-      if (!result.data?.customToken) throw new Error('Phone sign-in did not return a custom token');
-      await firebaseModules.auth.signInWithCustomToken(firebaseAuth, result.data.customToken);
-      document.getElementById('phonePassword').value = '';
-    } catch (error) {
-      reportFirebaseError(error);
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  async function setPhonePassword() {
-    const password = document.getElementById('phonePassword').value;
-    if (!currentUser?.phoneNumber) {
-      showToast(tr('សូមផ្ទៀងផ្ទាត់លេខទូរស័ព្ទដោយ SMS មុនកំណត់ពាក្យសម្ងាត់'));
-      return;
-    }
-    if (password.length < 8 || password.length > 128) {
-      showToast(tr('សូមប្រើពាក្យសម្ងាត់យ៉ាងតិច ៨ តួអក្សរ'));
-      return;
-    }
-    const button = document.getElementById('phonePasswordSetButton');
-    button.disabled = true;
-    try {
-      await ensureFirebase();
-      await firebaseModules.auth.getIdToken(currentUser, true);
-      const setPassword = firebaseModules.functions.httpsCallable(firebaseFunctions, 'setPhonePassword');
-      await setPassword({ password });
-      document.getElementById('phonePassword').value = '';
-      showToast(`✅ ${tr('បានរក្សាទុកពាក្យសម្ងាត់ទូរស័ព្ទ')}`);
-    } catch (error) {
-      reportFirebaseError(error);
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  async function sendPhoneCode() {
-    const phoneNumber = document.getElementById('authPhone').value.trim();
-    if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
-      showToast(tr('សូមបញ្ចូលលេខទូរស័ព្ទជាទម្រង់អន្តរជាតិ ឧ. +85512345678'));
-      return;
-    }
-    const sendButton = document.getElementById('phoneSendCodeButton');
-    sendButton.disabled = true;
-    sendButton.textContent = tr('កំពុងផ្ញើលេខកូដ SMS...');
-    phoneConfirmationResult = null;
-    document.getElementById('phoneVerificationCode').value = '';
-    document.getElementById('phonePassword').value = '';
-    document.getElementById('phoneCodeGroup').style.display = 'none';
-    try {
-      await ensureFirebase();
-      if (phoneRecaptchaVerifier) phoneRecaptchaVerifier.clear();
-      phoneRecaptchaVerifier = new firebaseModules.auth.RecaptchaVerifier(firebaseAuth, 'recaptcha-container', { size: 'invisible' });
-      pendingPhoneLink = Boolean(currentUser);
-      const sendCode = pendingPhoneLink
-        ? firebaseModules.auth.linkWithPhoneNumber(currentUser, phoneNumber, phoneRecaptchaVerifier)
-        : firebaseModules.auth.signInWithPhoneNumber(firebaseAuth, phoneNumber, phoneRecaptchaVerifier);
-      phoneConfirmationResult = await sendCode;
-      document.getElementById('phoneCodeGroup').style.display = 'block';
-      document.getElementById('phoneVerificationCode').focus();
-      showToast(`✅ ${tr('បានផ្ញើលេខកូដ SMS។ សូមពិនិត្យទូរស័ព្ទរបស់អ្នក។')}`);
-    } catch (error) {
-      if (phoneRecaptchaVerifier) phoneRecaptchaVerifier.clear();
-      phoneRecaptchaVerifier = null;
-      phoneConfirmationResult = null;
-      reportFirebaseError(error);
-    } finally {
-      sendButton.disabled = false;
-      sendButton.textContent = tr(currentUser ? 'ភ្ជាប់លេខទូរស័ព្ទទៅគណនីនេះ' : 'ផ្ញើលេខកូដ SMS');
-    }
-  }
-
-  async function verifyPhoneCode() {
-    const verificationCode = document.getElementById('phoneVerificationCode').value.trim();
-    if (!phoneConfirmationResult) {
-      showToast(tr('សូមផ្ញើលេខកូដ SMS ជាមុន'));
-      return;
-    }
-    if (!verificationCode) {
-      showToast(tr('សូមបញ្ចូលលេខកូដ SMS'));
-      return;
-    }
-    const verifyButton = document.getElementById('phoneVerifyCodeButton');
-    verifyButton.disabled = true;
-    try {
-      await phoneConfirmationResult.confirm(verificationCode);
-      phoneConfirmationResult = null;
-      if (phoneRecaptchaVerifier) phoneRecaptchaVerifier.clear();
-      phoneRecaptchaVerifier = null;
-      document.getElementById('phoneVerificationCode').value = '';
-      document.getElementById('phoneCodeGroup').style.display = 'none';
-      if (pendingPhoneLink) showToast(`✅ ${tr('បានភ្ជាប់លេខទូរស័ព្ទទៅគណនីរួច')}`);
-      pendingPhoneLink = false;
-    } catch (error) {
-      reportFirebaseError(error);
-    } finally {
-      verifyButton.disabled = false;
-    }
-  }
-
-  async function createEmailAccount() {
-    const email = document.getElementById('authEmail').value.trim();
-    const password = document.getElementById('authPassword').value;
-    if (!email || !password) { showToast(tr('សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់')); return; }
-    try {
-      await ensureFirebase();
-      const credential = firebaseModules.auth.EmailAuthProvider.credential(email, password);
-      if (currentUser) await firebaseModules.auth.linkWithCredential(currentUser, credential);
-      else await firebaseModules.auth.createUserWithEmailAndPassword(firebaseAuth, email, password);
-      document.getElementById('authPassword').value = '';
-    } catch (error) { reportFirebaseError(error); }
-  }
-
-  async function signInWithEmail() {
-    const email = document.getElementById('authEmail').value.trim();
-    const password = document.getElementById('authPassword').value;
-    if (!email || !password) { showToast(tr('សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់')); return; }
-    try {
-      await ensureFirebase();
-      await firebaseModules.auth.signInWithEmailAndPassword(firebaseAuth, email, password);
-      document.getElementById('authPassword').value = '';
-    } catch (error) { reportFirebaseError(error); }
-  }
-
-  async function signInWithFacebook() {
-    try {
-      await ensureFirebase();
-      const provider = new firebaseModules.auth.FacebookAuthProvider();
-      provider.addScope('email');
-      if (currentUser) await firebaseModules.auth.linkWithPopup(currentUser, provider);
-      else await firebaseModules.auth.signInWithPopup(firebaseAuth, provider);
-    } catch (error) { reportFirebaseError(error); }
-  }
-
-  async function signInWithTelegram() {
-    try {
-      await ensureFirebase();
-      const provider = new firebaseModules.auth.OAuthProvider('oidc.telegram');
-      if (currentUser) await firebaseModules.auth.linkWithPopup(currentUser, provider);
-      else await firebaseModules.auth.signInWithPopup(firebaseAuth, provider);
-    } catch (error) { reportFirebaseError(error); }
-  }
-
-  function mergeRecords(localRecords, cloudRecords) {
-    const merged = new Map(cloudRecords.map(record => [String(record.id), record]));
-    localRecords.forEach(record => {
-      const id = String(record.id);
-      const cloudRecord = merged.get(id);
-      if (!cloudRecord || Number(record.updatedAt || 0) >= Number(cloudRecord.updatedAt || 0)) merged.set(id, record);
-    });
-    return [...merged.values()].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || Number(b.id) - Number(a.id));
-  }
-
-  async function handleAuthStateChange(user) {
-    currentUser = user;
-    cloudReady = false;
-    updateAccountControls();
-    if (!user) {
-      setCloudStatus(tr('ទិន្នន័យនៅក្នុងទូរស័ព្ទនេះប៉ុណ្ណោះ'));
-      return;
-    }
-
-    const accountLabel = user.phoneNumber || user.email || user.displayName || user.uid;
-    setCloudStatus(`${tr('កំពុងទាញទិន្នន័យពី Cloud...')} (${accountLabel})`);
-    try {
-      const cloudCollection = firebaseModules.firestore.collection(firestore, 'users', user.uid, 'records');
-      const deletedCollection = firebaseModules.firestore.collection(firestore, 'users', user.uid, 'deleted');
-      const [snapshot, deletedSnapshot] = await Promise.all([
-        firebaseModules.firestore.getDocs(cloudCollection),
-        firebaseModules.firestore.getDocs(deletedCollection)
-      ]);
-      if (!currentUser || currentUser.uid !== user.uid) return;
-      const tombstones = new Map(deletedSnapshot.docs.map(item => [item.id, Number(item.data().deletedAt || 0)]));
-      const pendingDeletes = new Set(JSON.parse(localStorage.getItem(pendingDeletesKey(user.uid)) || '[]').map(String));
-      const cloudRecords = snapshot.docs.map(item => {
-        const record = item.data();
-        return { ...record, id: record.id ?? item.id };
-      }).filter(record => !pendingDeletes.has(String(record.id)) &&
-        (!tombstones.has(String(record.id)) || Number(record.updatedAt || 0) > tombstones.get(String(record.id))));
-      const ownerUid = localStorage.getItem(OWNER_KEY);
-      const accountCache = JSON.parse(localStorage.getItem(accountRecordsKey(user.uid)) || '[]');
-      let localRecords = ownerUid === user.uid ? records : accountCache;
-      if (!ownerUid && records.length) {
-        localStorage.setItem(`${STORAGE_KEY}:unclaimed`, JSON.stringify(records));
-        const question = cloudRecords.length
-          ? 'គណនីនេះមានទិន្នន័យនៅលើ Cloud រួចហើយ។ តើបញ្ចូលទិន្នន័យក្នុងទូរស័ព្ទនេះជាមួយ Cloud ទេ?'
-          : 'តើអ្នកចង់ចូលទិន្នន័យក្នុងទូរស័ព្ទនេះទៅក្នុងគណនី Cloud នេះទេ?';
-        if (confirm(tr(question))) localRecords = records;
-        else localRecords = [];
-      }
-      localRecords = localRecords.filter(record =>
-        !pendingDeletes.has(String(record.id)) &&
-        (!tombstones.has(String(record.id)) || Number(record.updatedAt || 0) > tombstones.get(String(record.id)))
-      );
-      records = mergeRecords(localRecords, cloudRecords);
-      localStorage.setItem(OWNER_KEY, user.uid);
-      localStorage.setItem(accountRecordsKey(user.uid), JSON.stringify(records));
-      saveLocalRecords();
-      cloudReady = true;
-      renderAll();
-      await syncCloudData();
-      setCloudStatus(`${tr('ភ្ជាប់ Cloud រួច')} · ${accountLabel}`);
-      showToast(`✅ ${tr('ទិន្នន័យ Cloud និងទិន្នន័យក្នុងទូរស័ព្ទត្រូវបានបញ្ចូលគ្ន')}`);
-    } catch (error) {
-      cloudReady = false;
-      setCloudStatus(`${tr('ចូលគណនីរួច')} · ${accountLabel}`);
-      reportFirebaseError(error);
-    }
-  }
-
-  function scheduleCloudSync() {
-    clearTimeout(cloudSyncTimer);
-    setCloudStatus(tr('កំពុងរក្សាទុកលើ Cloud...'));
-    cloudSyncTimer = setTimeout(() => {
-      syncCloudData().catch(reportFirebaseError);
-    }, 700);
-  }
-
-  async function syncCloudData() {
-    if (!currentUser || !cloudReady) return;
-    const uid = currentUser.uid;
-    const localSnapshot = JSON.stringify(records);
-    const recordCollection = firebaseModules.firestore.collection(firestore, 'users', uid, 'records');
-    const deletedCollection = firebaseModules.firestore.collection(firestore, 'users', uid, 'deleted');
-    const [remoteSnapshot, deletedSnapshot] = await Promise.all([
-      firebaseModules.firestore.getDocs(recordCollection),
-      firebaseModules.firestore.getDocs(deletedCollection)
-    ]);
-    if (!currentUser || currentUser.uid !== uid || JSON.stringify(records) !== localSnapshot) return;
-    const pendingDeletes = new Set(JSON.parse(localStorage.getItem(pendingDeletesKey(uid)) || '[]').map(String));
-    const tombstones = new Map(deletedSnapshot.docs.map(item => [item.id, Number(item.data().deletedAt || 0)]));
-    const remoteRecords = remoteSnapshot.docs.map(item => {
-      const record = item.data();
-      return { ...record, id: record.id ?? item.id };
-    });
-    const mergedRecords = mergeRecords(records, remoteRecords).filter(record => {
-      const id = String(record.id);
-      if (pendingDeletes.has(id)) return false;
-      return !tombstones.has(id) || Number(record.updatedAt || 0) > tombstones.get(id);
-    });
-    const restoredIds = mergedRecords
-      .filter(record => tombstones.has(String(record.id)) && Number(record.updatedAt || 0) > tombstones.get(String(record.id)))
-      .map(record => String(record.id));
-    records = mergedRecords;
-    saveLocalRecords();
-    localStorage.setItem(accountRecordsKey(uid), JSON.stringify(records));
-
-    const allOperations = [
-      ...records.map(record => ({ type: 'set', id: String(record.id), record })),
-      ...restoredIds.map(id => ({ type: 'restore', id })),
-      ...[...pendingDeletes].map(id => ({ type: 'delete', id, deletedAt: Date.now() }))
-    ];
-    for (let offset = 0; offset < allOperations.length; offset += 400) {
-      if (!currentUser || currentUser.uid !== uid) return;
-      const batch = firebaseModules.firestore.writeBatch(firestore);
-      allOperations.slice(offset, offset + 400).forEach(operation => {
-        const recordRef = firebaseModules.firestore.doc(firestore, 'users', uid, 'records', operation.id);
-        const deletedRef = firebaseModules.firestore.doc(firestore, 'users', uid, 'deleted', operation.id);
-        if (operation.type === 'set') batch.set(recordRef, operation.record);
-        else if (operation.type === 'delete') {
-          batch.delete(recordRef);
-          batch.set(deletedRef, { deletedAt: operation.deletedAt });
-        } else batch.delete(deletedRef);
-      });
-      await batch.commit();
-    }
-    if (currentUser && currentUser.uid === uid) {
-      const key = pendingDeletesKey(uid);
-      const remainingDeletes = JSON.parse(localStorage.getItem(key) || '[]').filter(id => !pendingDeletes.has(String(id)));
-      if (remainingDeletes.length) localStorage.setItem(key, JSON.stringify(remainingDeletes));
-      else localStorage.removeItem(key);
-      renderAll();
-      setCloudStatus(`${tr('ភ្ជាប់ Cloud រួច')} · ${currentUser.phoneNumber || currentUser.email || currentUser.displayName || uid}`);
-    }
-  }
-
-  function queueCloudDeletes(ids) {
-    if (!currentUser || !ids.length) return;
-    const key = pendingDeletesKey(currentUser.uid);
-    const queued = JSON.parse(localStorage.getItem(key) || '[]');
-    localStorage.setItem(key, JSON.stringify([...new Set([...queued, ...ids.map(String)])]));
-  }
-
-  function clearQueuedCloudDeletes(ids) {
-    if (!currentUser || !ids.length) return;
-    const key = pendingDeletesKey(currentUser.uid);
-    const queued = JSON.parse(localStorage.getItem(key) || '[]');
-    const restored = new Set(ids.map(String));
-    const remaining = queued.filter(id => !restored.has(String(id)));
-    if (remaining.length) localStorage.setItem(key, JSON.stringify(remaining));
-    else localStorage.removeItem(key);
-  }
-
-  async function signOutAccount() {
-    if (!currentUser) return;
-    try {
-      const uid = currentUser.uid;
-      if (phoneRecaptchaVerifier) phoneRecaptchaVerifier.clear();
-      phoneRecaptchaVerifier = null;
-      phoneConfirmationResult = null;
-      pendingPhoneLink = false;
-      document.getElementById('phoneVerificationCode').value = '';
-      document.getElementById('phonePassword').value = '';
-      document.getElementById('phoneCodeGroup').style.display = 'none';
-      localStorage.setItem(accountRecordsKey(uid), JSON.stringify(records));
-      await firebaseModules.auth.signOut(firebaseAuth);
-      localStorage.removeItem(OWNER_KEY);
-      saveLocalRecords([]);
-      records = [];
-      cloudReady = false;
-      renderAll();
-      setCloudStatus(tr('ទិន្នន័យនៅក្នុងទូរស័ព្ទនេះប៉ុណ្ណោះ'));
-      showToast(tr('បានចាកចេញពីគណនី'));
-    } catch (error) { reportFirebaseError(error); }
   }
 
   function setPeriod(p) {
@@ -1501,7 +1047,6 @@
 
   function deleteRecord(id) {
     if (!confirm(tr('តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?'))) return;
-    queueCloudDeletes(records.filter(r => String(r.id) === String(id)).map(r => r.id));
     records = records.filter(r => r.id !== id);
     persist();
     renderAll();
@@ -1625,9 +1170,6 @@ ${tr('សូមអរគុណ!')}`
         const data = JSON.parse(ev.target.result);
         if (Array.isArray(data)) {
           const importedRecords = data.map(record => ({ ...record, updatedAt: Date.now() }));
-          const importedIds = new Set(importedRecords.map(record => String(record.id)));
-          clearQueuedCloudDeletes([...importedIds]);
-          queueCloudDeletes(records.filter(record => !importedIds.has(String(record.id))).map(record => record.id));
           records = importedRecords;
           persist();
           renderAll();
@@ -1643,7 +1185,6 @@ ${tr('សូមអរគុណ!')}`
 
   function clearAllData() {
     if (!confirm(tr('តើអ្នកពិតជាចង់លុបទិន្នន័យទាំងអស់មែនទេ? សូម Backup ជាមុន!'))) return;
-    queueCloudDeletes(records.map(record => record.id));
     records = [];
     persist();
     renderAll();
@@ -1663,24 +1204,6 @@ ${tr('សូមអរគុណ!')}`
       idbSave(records);
     }
   }).catch(error => console.error('IndexedDB load failed', error));
-  updateAccountControls();
-  ensureFirebase().catch(error => {
-    console.error('Firebase initialization failed:', error);
-    setCloudStatus(tr('ទិន្នន័យនៅក្នុងទូរស័ព្ទនេះប៉ុណ្ណោះ'));
-  });
-  window.addEventListener('online', () => {
-    if (!firebaseAuth) {
-      ensureFirebase().catch(error => {
-        console.error('Firebase reconnection failed:', error);
-        setCloudStatus(tr('ទិន្នន័យនៅក្នុងទូរស័ព្ទនេះប៉ុណ្ណោះ'));
-      });
-      return;
-    }
-    if (!currentUser) return;
-    if (cloudReady) syncCloudData().catch(reportFirebaseError);
-    else handleAuthStateChange(currentUser);
-  });
-
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(error => {
