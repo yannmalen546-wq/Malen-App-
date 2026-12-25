@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -31,6 +32,21 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileChooserCallback;
     private String pendingBackup;
 
+    private static boolean shouldLoadInWebView(Uri uri) {
+        if (!"https".equals(uri.getScheme())) return false;
+        String host = uri.getHost();
+        String path = uri.getPath();
+        if (APP_HOST.equals(host)) return true;
+        if ("malen-app.firebaseapp.com".equals(host)) {
+            return path != null && path.startsWith("/__/auth/");
+        }
+        if ("www.google.com".equals(host) || "www.recaptcha.net".equals(host) ||
+                "recaptcha.net".equals(host) || "www.gstatic.com".equals(host)) {
+            return path != null && path.startsWith("/recaptcha/");
+        }
+        return false;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -44,12 +60,15 @@ public final class MainActivity extends Activity {
         webView.getSettings().setAllowFileAccess(false);
         webView.getSettings().setAllowContentAccess(true);
         webView.getSettings().setSupportMultipleWindows(false);
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
         webView.addJavascriptInterface(new BackupBridge(), "AndroidBackup");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if ("https".equals(uri.getScheme()) && APP_HOST.equals(uri.getHost())) {
+                if (shouldLoadInWebView(uri)) {
                     return false;
                 }
                 try {

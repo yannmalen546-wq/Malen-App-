@@ -32,3 +32,7 @@ pay-as-you-go plan. Google may charge for usage beyond included quotas.
 The phone-password Functions are not active until deployed. Firestore rules
 deny browser access to the server-only password and rate-limit collections;
 the Functions use the Admin SDK to access them.
+
+The Android WebView also needs the updated native wrapper for reCAPTCHA cookie
+and navigation support. Back up local records before installing a replacement
+APK; APKs signed with a different key require uninstalling the existing app.
