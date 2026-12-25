@@ -118,6 +118,12 @@
     }
     .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .cust-name { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .customer-name-toggle {
+      display: inline-flex; align-items: center; gap: 6px; border: 0;
+      background: transparent; padding: 0; text-align: left; cursor: pointer;
+    }
+    .customer-details { display: none; background: #f8fafc; padding: 8px 10px; border-radius: 12px; }
+    .customer-details.open { display: block; }
     .cust-meta { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
     .badge {
       padding: 3px 9px; border-radius: 20px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;
@@ -431,6 +437,7 @@
   let currentTab = 'customers';
   let selectedRate = 40000;
   let currentDebtBalance = 0;
+  let expandedCustomerName = '';
 
   const today = new Date().toISOString().split('T')[0];
   document.getElementById('filterDate').value = today;
@@ -464,6 +471,12 @@
     currentTab = tab;
     document.getElementById('tabCustomers').classList.toggle('active', tab === 'customers');
     document.getElementById('tabRecords').classList.toggle('active', tab === 'records');
+    renderAll();
+  }
+
+  function toggleCustomerDetails(button) {
+    const name = button.dataset.customerName;
+    expandedCustomerName = expandedCustomerName === name ? '' : name;
     renderAll();
   }
 
@@ -524,6 +537,7 @@
         const debt = Math.max(0, c.total - c.paid);
         const badge = debt <= 0 ? `<span class="badge badge-paid">បង់រួច</span>` : (c.paid > 0 ? `<span class="badge badge-partial">នៅជំពាក់</span>` : `<span class="badge badge-debt">ជំពាក់ទាំងអស់</span>`);
         const safeName = escapeHtml(c.name).replace(/'/g, "\'");
+        const detailsExpanded = expandedCustomerName === c.name;
         const history = c.records.map(r => {
           const recordDebt = Math.max(0, Number(r.total || 0) - Number(r.paid || 0));
           const payments = Array.isArray(r.payments) ? r.payments : [];
@@ -547,7 +561,9 @@
           <div class="item-card">
             <div class="card-head">
               <div>
-                <div class="cust-name">${escapeHtml(c.name)}</div>
+              <button type="button" class="cust-name customer-name-toggle" data-customer-name="${escapeHtml(c.name)}" aria-expanded="${detailsExpanded}" onclick="toggleCustomerDetails(this)">
+                ${escapeHtml(c.name)} <span aria-hidden="true">${detailsExpanded ? '▾' : '▸'}</span>
+              </button>
                 <div class="cust-meta">${c.count} ដង • ថ្ងៃចុងក្រោយ៖ ${c.lastDate}</div>
               </div>
               ${badge}
@@ -557,8 +573,8 @@
               <div class="stat-box"><span>បានបង់</span><strong class="text-success">${fmtMoney(c.paid)}</strong></div>
               <div class="stat-box"><span>នៅជំពាក់</span><strong class="text-danger">${fmtMoney(debt)}</strong></div>
             </div>
-            <div style="background:#f8fafc; padding:8px 10px; border-radius:12px;">
-              <div style="font-size:0.78rem; font-weight:700;">ព័ត៌មានតាមថ្ងៃ</div>
+            <div class="customer-details${detailsExpanded ? ' open' : ''}">
+              <div style="font-size:0.78rem; font-weight:700;">ព័ត៌មានលម្អិតតាមថ្ងៃ</div>
               ${history}
             </div>
             <div class="card-actions">
