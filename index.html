@@ -8,6 +8,7 @@
   <meta name="description" content="កម្មវិធីកត់ត្រាការងារដ្រូន ផ្ទៃដី និងបំណុលអតិថិជន។">
   <link rel="manifest" href="manifest.webmanifest">
   <script async src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script async defer src="https://accounts.google.com/gsi/client"></script>
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -454,6 +455,9 @@
         📂 នាំចូលទិន្នន័យ (Import JSON)
         <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)">
       </label>
+      <button class="btn btn-primary" style="width:100%; padding:12px; margin-bottom:10px;" onclick="driveBackup()">☁️ Backup ទៅ Google Drive</button>
+      <button class="btn btn-outline" style="width:100%; padding:12px; margin-bottom:10px;" onclick="driveRestore()">☁️ Restore ពី Google Drive</button>
+      <button class="btn btn-outline" style="width:100%; padding:8px; margin-bottom:10px; font-size:0.78rem;" onclick="setDriveClientId()">🔑 Google Client ID</button>
       <button class="btn btn-success" style="width:100%; padding:12px; margin-bottom:10px;" onclick="shareAllData()">📤 ចែករំលែកទិន្នន័យទាំងអស់</button>
       <button class="btn btn-danger" style="width:100%; padding:11px;" onclick="clearAllData()">🗑️ លុបទិន្នន័យទាំងអស់</button>
     </div>
@@ -622,6 +626,17 @@
     '⚠️ សូម Backup ទិន្នន័យ (មិនបាន Backup លើសពី ១ ថ្ងៃ)': '⚠️ Please back up your data (last backup over 1 day ago)',
     'ឯកសារ Backup មកពីកំណែថ្មីជាង សូម Update កម្មវិធីសិន': 'This backup is from a newer app version. Please update the app first.',
     'ការនាំចូលនឹងជំនួសទិន្នន័យបច្ចុប្បន្នទាំងអស់ តើបន្តមែនទេ?': 'Importing will replace all current data. Continue?',
+    '☁️ Backup ទៅ Google Drive': '☁️ Back up to Google Drive',
+    '☁️ Restore ពី Google Drive': '☁️ Restore from Google Drive',
+    '🔑 Google Client ID': '🔑 Google Client ID',
+    'បញ្ចូល Google OAuth Client ID (Web application) ពី Google Cloud Console៖': 'Enter the Google OAuth Client ID (Web application) from Google Cloud Console:',
+    'សូមកំណត់ Google Client ID សិន': 'Set the Google Client ID first',
+    'មិនទាន់ទាញ Google Sign-in បាន សូមពិនិត្យអ៊ីនធឺណិត': 'Google Sign-in is not loaded. Check your internet connection.',
+    'ការចូល Google បរាជ័យ': 'Google sign-in failed',
+    '☁️ បាន Backup ទៅ Google Drive': '☁️ Backed up to Google Drive',
+    'រក្សាទុកទៅ Google Drive បរាជ័យ': 'Saving to Google Drive failed',
+    'រកមិនឃើញ Backup ក្នុង Google Drive': 'No backup found in Google Drive',
+    'ទាញយកពី Google Drive បរាជ័យ': 'Restoring from Google Drive failed',
     'បានរក្សាទុកស្វ័យប្រវត្តិ': 'Saved automatically',
     'វិក្កយបត្រ៖ ម៉ាឡែន ដ្រូនបាញ់ថ្នាំ': 'Receipt: Malen drone spraying',
     'ជំពាក់ទាំងអស់': 'Unpaid',
@@ -1154,6 +1169,23 @@ ${tr('សូមអរគុណ!')}`
     showToast(tr('មិនអាចចែករំលែកបានទេ សូម Export JSON ហើយភ្ជាប់ឯកសារទៅ Telegram'));
   }
 
+  // Returns true if the data was applied. v1 backups are a bare array; v2+ wrap records in an envelope.
+  function applyBackupData(data) {
+    const list = Array.isArray(data) ? data : data && data.records;
+    if (!Array.isArray(list) || !list.every(r => r && typeof r === 'object')) throw new Error('invalid');
+    if (!Array.isArray(data) && Number(data.version) > BACKUP_FORMAT_VERSION) {
+      showToast(`❌ ${tr('ឯកសារ Backup មកពីកំណែថ្មីជាង សូម Update កម្មវិធីសិន')}`);
+      return false;
+    }
+    if (!confirm(tr('ការនាំចូលនឹងជំនួសទិន្នន័យបច្ចុប្បន្នទាំងអស់ តើបន្តមែនទេ?'))) return false;
+    records = list.map(record => ({ ...record, updatedAt: Date.now() }));
+    persist();
+    renderAll();
+    closeModal('settingsModal');
+    showToast(`✅ ${tr('បាននាំចូលទិន្នន័យជោគជ័យ')}`);
+    return true;
+  }
+
   function importBackup(e) {
     const input = e.target;
     const file = input.files[0];
@@ -1161,20 +1193,7 @@ ${tr('សូមអរគុណ!')}`
     const reader = new FileReader();
     reader.onload = ev => {
       try {
-        const data = JSON.parse(ev.target.result);
-        // v1 backups are a bare array; v2+ wrap records in an envelope.
-        const list = Array.isArray(data) ? data : data && data.records;
-        if (!Array.isArray(list) || !list.every(r => r && typeof r === 'object')) throw new Error('invalid');
-        if (!Array.isArray(data) && Number(data.version) > BACKUP_FORMAT_VERSION) {
-          showToast(`❌ ${tr('ឯកសារ Backup មកពីកំណែថ្មីជាង សូម Update កម្មវិធីសិន')}`);
-          return;
-        }
-        if (!confirm(tr('ការនាំចូលនឹងជំនួសទិន្នន័យបច្ចុប្បន្នទាំងអស់ តើបន្តមែនទេ?'))) return;
-        records = list.map(record => ({ ...record, updatedAt: Date.now() }));
-        persist();
-        renderAll();
-        closeModal('settingsModal');
-        showToast(`✅ ${tr('បាននាំចូលទិន្នន័យជោគជ័យ')}`);
+        applyBackupData(JSON.parse(ev.target.result));
       } catch {
         showToast(`❌ ${tr('ឯកសារ Backup មិនត្រឹមត្រូវ')}`);
       } finally {
@@ -1182,6 +1201,91 @@ ${tr('សូមអរគុណ!')}`
       }
     };
     reader.readAsText(file);
+  }
+
+  // Google Drive backup: one JSON file in the app's private appDataFolder (scope drive.appdata).
+  const DRIVE_CLIENT_ID_KEY = 'malen_app_google_client_id_v1';
+  const DRIVE_FILE_NAME = 'malen-app-backup.json';
+  const DRIVE_API = 'https://www.googleapis.com';
+
+  function setDriveClientId() {
+    const id = prompt(tr('បញ្ចូល Google OAuth Client ID (Web application) ពី Google Cloud Console៖'),
+      localStorage.getItem(DRIVE_CLIENT_ID_KEY) || '');
+    if (id !== null) localStorage.setItem(DRIVE_CLIENT_ID_KEY, id.trim());
+  }
+
+  function getDriveToken() {
+    return new Promise((resolve, reject) => {
+      let clientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY);
+      if (!clientId) {
+        setDriveClientId();
+        clientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY);
+        if (!clientId) { showToast(`❌ ${tr('សូមកំណត់ Google Client ID សិន')}`); return reject(new Error('no client id')); }
+      }
+      if (!(window.google && google.accounts && google.accounts.oauth2)) {
+        showToast(`❌ ${tr('មិនទាន់ទាញ Google Sign-in បាន សូមពិនិត្យអ៊ីនធឺណិត')}`);
+        return reject(new Error('gis unavailable'));
+      }
+      google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/drive.appdata',
+        callback: resp => resp.access_token ? resolve(resp.access_token) : reject(new Error(resp.error || 'auth')),
+        error_callback: err => reject(new Error(err && err.type || 'auth'))
+      }).requestAccessToken();
+    });
+  }
+
+  async function driveFindBackup(token) {
+    const res = await fetch(`${DRIVE_API}/drive/v3/files?spaces=appDataFolder&q=${encodeURIComponent(`name='${DRIVE_FILE_NAME}'`)}&fields=files(id)`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`drive ${res.status}`);
+    const files = (await res.json()).files;
+    return files.length ? files[0].id : null;
+  }
+
+  async function driveBackup() {
+    let token;
+    try { token = await getDriveToken(); } catch (e) {
+      if (e.message !== 'no client id' && e.message !== 'gis unavailable') showToast(`❌ ${tr('ការចូល Google បរាជ័យ')}`);
+      return;
+    }
+    try {
+      const existingId = await driveFindBackup(token);
+      const boundary = 'malen' + Date.now();
+      const metadata = existingId ? {} : { name: DRIVE_FILE_NAME, parents: ['appDataFolder'] };
+      const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${buildBackupContents()}\r\n--${boundary}--`;
+      const url = existingId
+        ? `${DRIVE_API}/upload/drive/v3/files/${existingId}?uploadType=multipart`
+        : `${DRIVE_API}/upload/drive/v3/files?uploadType=multipart`;
+      const res = await fetch(url, {
+        method: existingId ? 'PATCH' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body
+      });
+      if (!res.ok) throw new Error(`drive ${res.status}`);
+      markBackupDone();
+      showToast(tr('☁️ បាន Backup ទៅ Google Drive'));
+    } catch {
+      showToast(`❌ ${tr('រក្សាទុកទៅ Google Drive បរាជ័យ')}`);
+    }
+  }
+
+  async function driveRestore() {
+    let token;
+    try { token = await getDriveToken(); } catch (e) {
+      if (e.message !== 'no client id' && e.message !== 'gis unavailable') showToast(`❌ ${tr('ការចូល Google បរាជ័យ')}`);
+      return;
+    }
+    try {
+      const id = await driveFindBackup(token);
+      if (!id) { showToast(tr('រកមិនឃើញ Backup ក្នុង Google Drive')); return; }
+      const res = await fetch(`${DRIVE_API}/drive/v3/files/${id}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(`drive ${res.status}`);
+      applyBackupData(await res.json());
+    } catch {
+      showToast(`❌ ${tr('ទាញយកពី Google Drive បរាជ័យ')}`);
+    }
   }
 
   function clearAllData() {
