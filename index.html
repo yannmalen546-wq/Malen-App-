@@ -1697,6 +1697,15 @@ ${tr('សូមអរគុណ!')}`
   }
 
 
+  // Called by the Android shell when a backup file is shared to this app (e.g. from Telegram).
+  window.importSharedBackup = function (text) {
+    try {
+      applyBackupData(JSON.parse(text));
+    } catch {
+      showToast(`❌ ${tr('ឯកសារ Backup មិនត្រឹមត្រូវ')}`);
+    }
+  };
+
   // ----- Views / navigation -----
   let currentView = 'home';
   function switchView(view) {

@@ -38,6 +38,8 @@ public final class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileChooserCallback;
     private String pendingBackup;
+    private String pendingImport;
+    private boolean pageLoaded;
     private LocalDatabase localDatabase;
 
     private static boolean shouldLoadInWebView(Uri uri) {
@@ -67,6 +69,12 @@ public final class MainActivity extends Activity {
         localDatabase = new LocalDatabase(this);
         webView.addJavascriptInterface(localDatabase, "AndroidDB");
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageLoaded = true;
+                deliverPendingImport();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -131,6 +139,48 @@ public final class MainActivity extends Activity {
         setContentView(webView);
         webView.loadUrl(APP_URL);
         autoBackup();
+        handleIncomingIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        Uri uri = null;
+        if (Intent.ACTION_SEND.equals(action)) {
+            uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        } else if (Intent.ACTION_VIEW.equals(action)) {
+            uri = intent.getData();
+        }
+        if (uri == null) return;
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return;
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > 20 * 1024 * 1024) throw new IOException("File too large");
+            }
+            pendingImport = new String(out.toByteArray(), StandardCharsets.UTF_8);
+            deliverPendingImport();
+        } catch (IOException | SecurityException e) {
+            Toast.makeText(this, "មិនអាចអានឯកសារបានទេ: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void deliverPendingImport() {
+        if (!pageLoaded || pendingImport == null || webView == null) return;
+        String text = pendingImport;
+        pendingImport = null;
+        webView.evaluateJavascript("window.importSharedBackup && window.importSharedBackup("
+                + org.json.JSONObject.quote(text) + ")", null);
     }
 
     @Override
