@@ -237,7 +237,7 @@
       position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
       max-width: 560px; margin: 0 auto; z-index: 45;
       background: var(--nav-bg); border-radius: 32px; padding: 8px 6px;
-      display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: end;
+      display: grid; grid-template-columns: 1fr 1fr 72px 1fr; align-items: end;
       box-shadow: 0 8px 24px rgba(0,0,0,0.16); border: 1px solid var(--border);
     }
     .nav-item {
@@ -290,7 +290,7 @@
     .pin-pad button { height: 64px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 1.4rem; font-weight: 600; cursor: pointer; }
 
     body[data-view="settings"] .main-view, body:not([data-view="settings"]) #settingsView { display: none; }
-    body[data-view="history"] .app-cover, body[data-view="wallet"] .app-cover { display: none; }
+    body:not([data-view="home"]) .app-cover, body:not([data-view="home"]) .nav-tabs { display: none; }
     body[data-view="history"] .summary-grid { display: none; }
 
     /* Dark mode */
@@ -381,7 +381,7 @@
   </div>
 
   <!-- View Tabs -->
-  <div class="nav-tabs" style="display:none;">
+  <div class="nav-tabs">
     <button class="nav-tab active" id="tabCustomers" onclick="switchTab('customers')">👥 បញ្ជីអតិថិជន (បំណុល)</button>
     <button class="nav-tab" id="tabRecords" onclick="switchTab('records')">📋 ប្រវត្តិកត់ត្រា</button>
   </div>
@@ -394,7 +394,6 @@
   <button class="nav-item active" data-nav="home" onclick="switchView('home')"><span class="nav-ico">🏠</span><span class="nav-label">ទំព័រដើម</span></button>
   <button class="nav-item" data-nav="history" onclick="switchView('history')"><span class="nav-ico">🕘</span><span class="nav-label">ប្រវត្តិ</span></button>
   <div class="nav-fab-wrap"><button class="nav-fab" onclick="openSprayModal()" aria-label="កត់ត្រាបាញ់ថ្នាំថ្មី">+</button></div>
-  <button class="nav-item" data-nav="wallet" onclick="switchView('wallet')"><span class="nav-ico">👛</span><span class="nav-label">កាបូប</span></button>
   <button class="nav-item" data-nav="settings" onclick="switchView('settings')"><span class="nav-ico">⚙️</span><span class="nav-label">ការកំណត់</span></button>
 </nav>
 
@@ -780,7 +779,6 @@
     'ការនាំចូលនឹងជំនួសទិន្នន័យបច្ចុប្បន្នទាំងអស់ តើបន្តមែនទេ?': 'Importing will replace all current data. Continue?',
     'ទំព័រដើម': 'Home',
     'ប្រវត្តិ': 'History',
-    'កាបូប': 'Wallet',
     'ការកំណត់': 'Settings',
     'កត់ត្រាបាញ់ថ្នាំថ្មី': 'New spray record',
     'ទូទៅ': 'General',
@@ -1415,9 +1413,9 @@ ${tr('សូមអរគុណ!')}`
     document.body.dataset.view = view;
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
     if (view === 'settings') { renderSettingsUI(); window.scrollTo(0, 0); return; }
-    // Home: today's records; History: every record; Wallet: balances per customer.
+    // Home: customer debts (today filter); History: every record.
     setPeriod(view === 'home' ? 'day' : 'all');
-    switchTab(view === 'wallet' ? 'customers' : 'records');
+    switchTab(view === 'home' ? 'customers' : 'records');
     window.scrollTo(0, 0);
   }
 
