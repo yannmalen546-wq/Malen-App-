@@ -805,6 +805,8 @@
     'ទំព័រដើម': 'Home',
     'ប្រវត្តិ': 'History',
     'របាយការណ៍': 'Report',
+    'បន្ថែមតម្លៃ': 'Add rate',
+    'បញ្ចូលតម្លៃក្នុង 1 ហិកតា (រៀល)': 'Enter price per hectare (KHR)',
     'ប្រភេទការងារ / ដំណាំ': 'Work type / crop',
     '➕ បន្ថែម': '➕ Add',
     '💾 រក្សាទុកតម្លៃនេះទុកប្រើលើកក្រោយ': '💾 Save this rate for later',
@@ -1140,7 +1142,7 @@
     grid.innerHTML = allRates().map(r => {
       const extra = !BASE_RATES.includes(r);
       return `<div class="rate-card${String(selectedRate) === String(r) ? ' active' : ''}" data-rate="${r}" onclick="selectRate(${r})">${extra ? `<span class="del-x" onclick="event.stopPropagation(); removeRate(${r})" aria-label="លុប">✕</span>` : ''}<strong>${r.toLocaleString('en-US')}៛</strong><span>${r === 40000 ? 'តម្លៃស្តង់ដារ' : r === 35000 ? 'តម្លៃពិសេស' : 'តម្លៃរក្សាទុក'}</span></div>`;
-    }).join('') + `<div class="rate-card${selectedRate === 'custom' ? ' active' : ''}" data-rate="custom" onclick="selectRate('custom')"><strong>ផ្ទាល់ខ្លួន</strong><span>កំណត់តម្លៃ</span></div>`;
+    }).join('') + `<div class="rate-card${selectedRate === 'custom' ? ' active' : ''}" data-rate="custom" onclick="selectRate('custom')"><strong>ផ្ទាល់ខ្លួន</strong><span>កំណត់តម្លៃ</span></div><div class="rate-card" onclick="addRate()" aria-label="បន្ថែមតម្លៃ"><strong style="font-size:1.3rem;">＋</strong><span>បន្ថែមតម្លៃ</span></div>`;
     applyLanguage();
   }
 
@@ -1159,6 +1161,13 @@
     document.getElementById('customRate').value = '';
     selectRate(v);
     showToast(`✅ ${tr('បានរក្សាទុកតម្លៃ')}`);
+  }
+
+  function addRate() {
+    const v = Math.round(parseFloat((prompt(tr('បញ្ចូលតម្លៃក្នុង 1 ហិកតា (រៀល)'), '') || '').replace(/[,\s]/g, '')) || 0);
+    if (v <= 0) return;
+    if (!allRates().includes(v)) { settings.rates = [...(settings.rates || []), v]; saveSettings(); }
+    selectRate(v);
   }
 
   function removeRate(v) {
