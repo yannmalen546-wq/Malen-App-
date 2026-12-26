@@ -251,11 +251,32 @@ public final class MainActivity extends Activity {
     private final class BackupBridge {
         @JavascriptInterface
         public void saveBackup(String filename, String contents) {
+            saveFile(filename, contents, "application/json");
+        }
+
+        @JavascriptInterface
+        public void printReport(String html) {
+            runOnUiThread(() -> {
+                WebView printView = new WebView(MainActivity.this);
+                printView.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                        pm.print("Malen-Report", view.createPrintDocumentAdapter("Malen-Report"),
+                                new android.print.PrintAttributes.Builder().build());
+                    }
+                });
+                printView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+            });
+        }
+
+        @JavascriptInterface
+        public void saveFile(String filename, String contents, String mime) {
             runOnUiThread(() -> {
                 pendingBackup = contents;
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/json");
+                intent.setType(mime);
                 intent.putExtra(Intent.EXTRA_TITLE, filename);
                 try {
                     startActivityForResult(intent, CREATE_BACKUP_REQUEST);

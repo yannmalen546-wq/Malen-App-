@@ -489,6 +489,8 @@
     <div class="set-row"><div class="set-label" style="font-size:0.78rem; color:var(--muted); font-weight:400;">ទិន្នន័យត្រូវបានរក្សាទុកក្នុងទូរស័ព្ទនេះ (Local database) ប្រើបានដោយគ្មានអ៊ីនធឺណិត។ សូម Backup ទុកជាប្រចាំ។<span class="set-sub" id="lastBackupInfo"></span></div></div>
     <div class="set-row tap" onclick="exportBackup()"><div class="set-ico" style="background:#d1fae5;">💾</div><div class="set-label">ទាញយកទិន្នន័យ (Export JSON)</div><span class="set-arrow">›</span></div>
     <label class="set-row tap"><div class="set-ico" style="background:#dbeafe;">📂</div><div class="set-label">នាំចូលទិន្នន័យ (Import JSON)</div><span class="set-arrow">›</span><input type="file" accept=".json" style="display:none;" onchange="importBackup(event)"></label>
+    <div class="set-row tap" onclick="exportExcel()"><div class="set-ico" style="background:#dcfce7;">📊</div><div class="set-label">ទាញយកបញ្ជី Excel (CSV)</div><span class="set-arrow">›</span></div>
+    <div class="set-row tap" onclick="exportPDF()"><div class="set-ico" style="background:#fef3c7;">📄</div><div class="set-label">ទាញយកបញ្ជី PDF</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="shareAllData()"><div class="set-ico" style="background:#cffafe;">📤</div><div class="set-label">ចែករំលែកទិន្នន័យទាំងអស់</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="clearAllData()"><div class="set-ico" style="background:#fee2e2;">🗑️</div><div class="set-label" style="color:var(--danger);">លុបទិន្នន័យទាំងអស់</div><span class="set-arrow">›</span></div>
   </div>
@@ -760,6 +762,8 @@
     '⚙️ ការកំណត់ & Backup ទិន្នន័យ': '⚙️ Settings & data backup',
     '💾 ទាញយកទិន្នន័យ (Export JSON)': '💾 Export data (JSON)',
     '📂 នាំចូលទិន្នន័យ (Import JSON)': '📂 Import data (JSON)',
+    'ទាញយកបញ្ជី Excel (CSV)': 'Export list (Excel CSV)',
+    'ទាញយកបញ្ជី PDF': 'Export list (PDF)',
     '📤 ចែករំលែកទិន្នន័យទាំងអស់': '📤 Share all data',
     '🗑️ លុបទិន្នន័យទាំងអស់': '🗑️ Delete all data',
     'មិនទាន់មានទិន្នន័យកត់ត្រាទេ។ ចុចប៊ូតុង "➕ កត់ត្រាបាញ់ថ្នាំថ្មី" ខាងក្រោម។': 'No records yet. Tap “➕ Add spray record” below.',
@@ -1571,6 +1575,59 @@ ${tr('សូមអរគុណ!')}`
     a.click();
     showToast(`💾 ${tr('💾 បានទាញយកឯកសារ Backup')}`);
   }
+
+  function sortedRecordsForExport() {
+    return [...records].sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.id > b.id ? 1 : -1));
+  }
+
+  function exportExcel() {
+    if (!records.length) { showToast(tr('មិនទាន់មានទិន្នន័យសម្រាប់ចែករំលែកទេ')); return; }
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const head = ['ល.រ', 'ឈ្មោះ', 'ទូរស័ព្ទ', 'ប្រភេទ', 'ថ្ងៃទី', 'ហិកតា', 'តម្លៃ/ហិកតា (៛)', 'សរុប (៛)', 'បានបង់ (៛)', 'នៅជំពាក់ (៛)', 'កំណត់ចំណាំ'];
+    const rows = sortedRecordsForExport().map((r, i) => [
+      i + 1, r.name, r.phone || '', r.crop || '', r.date, r.hectares, r.rate, r.total, r.paid,
+      Math.max(0, r.total - r.paid), r.note || ''
+    ].map(q).join(','));
+    const contents = '\uFEFF' + [head.map(q).join(','), ...rows].join('\r\n');
+    const filename = `malen-drone-list-${getToday()}.csv`;
+    if (window.AndroidBackup && window.AndroidBackup.saveFile) {
+      window.AndroidBackup.saveFile(filename, contents, 'text/csv');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([contents], { type: 'text/csv;charset=utf-8' }));
+    a.download = filename;
+    a.click();
+    showToast('📊 ' + tr('💾 បានទាញយកឯកសារ Backup'));
+  }
+
+  function exportPDF() {
+    if (!records.length) { showToast(tr('មិនទាន់មានទិន្នន័យសម្រាប់ចែករំលែកទេ')); return; }
+    const list = sortedRecordsForExport();
+    const n = v => Number(v || 0).toLocaleString('en-US');
+    const totalAll = list.reduce((s, r) => s + r.total, 0);
+    const paidAll = list.reduce((s, r) => s + r.paid, 0);
+    const rows = list.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.phone || '')}</td><td>${escapeHtml(r.crop || '')}</td><td>${escapeHtml(r.date)}</td><td>${r.hectares}</td><td>${n(r.total)}</td><td>${n(r.paid)}</td><td>${n(Math.max(0, r.total - r.paid))}</td></tr>`).join('');
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Malen App</title><style>
+      body{font-family:'Noto Sans Khmer','Khmer OS',sans-serif;font-size:11px;padding:12px}
+      h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:8px}
+      th,td{border:1px solid #999;padding:4px;text-align:left}th{background:#e5e7eb}
+    </style></head><body><h2>Malen App - ការកត់ត្រាការងារដ្រូន</h2>
+    <div>កាលបរិច្ឆេទ: ${getToday()} | សរុប: ${n(totalAll)}៛ | បានបង់: ${n(paidAll)}៛ | នៅជំពាក់: ${n(Math.max(0, totalAll - paidAll))}៛</div>
+    <table><tr><th>ល.រ</th><th>ឈ្មោះ</th><th>ទូរស័ព្ទ</th><th>ប្រភេទ</th><th>ថ្ងៃទី</th><th>ហិកតា</th><th>សរុប (៛)</th><th>បានបង់ (៛)</th><th>ជំពាក់ (៛)</th></tr>${rows}</table></body></html>`;
+    if (window.AndroidBackup && window.AndroidBackup.printReport) {
+      window.AndroidBackup.printReport(html);
+      return;
+    }
+    const w = window.open('', '_blank');
+    if (!w) { showToast('⚠️ Pop-up blocked'); return; }
+    w.document.write(html);
+    w.document.close();
+    w.onload = () => w.print();
+  }
+
+  // Ask the browser not to evict local data under storage pressure.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   async function shareAllData() {
     if (!records.length) {
