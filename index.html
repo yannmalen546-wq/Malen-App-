@@ -171,6 +171,17 @@
     .btn-outline { background: #f1f5f9; color: var(--text); }
     .btn-danger { background: var(--danger-bg); color: var(--danger); }
     .btn-sm { padding: 6px 10px; font-size: 0.76rem; }
+    .card-actions a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+    .card-actions { flex-wrap: nowrap; gap: 4px; }
+    .card-actions .btn { padding: 6px 7px; font-size: 0.7rem; white-space: nowrap; min-width: 0; }
+    .card-actions .btn.flex-1 { flex: 1 1 0; }
+    .card-actions .btn-icon-sm { flex: 0 0 auto; padding: 6px 8px; }
+    .backup-banner { display: none; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 12px 0; padding: 9px 12px; border-radius: 14px; background: #fef3c7; color: #78350f; font-size: 0.76rem; line-height: 1.7; border: 1px solid #fcd34d; }
+    .backup-banner.show { display: flex; }
+    .backup-banner span.msg { flex: 1 1 180px; min-width: 0; }
+    .backup-banner button { border: none; border-radius: 10px; padding: 5px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
+    .backup-banner .bb-now { background: var(--primary); color: #fff; }
+    .backup-banner .bb-close { background: transparent; color: inherit; font-size: 1rem; padding: 2px 6px; }
     .flex-1 { flex: 1; }
 
     /* Bottom Action Bar */
@@ -320,6 +331,12 @@
 <body>
 
 <div id="toast" class="toast"></div>
+
+<div class="backup-banner" id="backupBanner" role="status">
+  <span class="msg">🔔 កុំភ្លេចចុច Backup ទិន្នន័យ (JSON) ទុកក្នុង Telegram Saved Messages ឬ Google Drive ដើម្បីការពារការបាត់បង់ទិន្នន័យ!</span>
+  <button type="button" class="bb-now" onclick="backupFromBanner()">Backup ឥឡូវ</button>
+  <button type="button" class="bb-close" onclick="dismissBackupBanner()" aria-label="បិទ">✕</button>
+</div>
 
 <header>
   <div class="header-top">
@@ -490,8 +507,13 @@
 
     <div class="form-group">
       <label>ឈ្មោះអតិថិជន *</label>
-      <input type="text" id="custName" class="input" list="customerList" placeholder="បញ្ចូល ឬជ្រើសឈ្មោះអតិថិជន">
+      <input type="text" id="custName" class="input" list="customerList" oninput="prefillPhone()" placeholder="បញ្ចូល ឬជ្រើសឈ្មោះអតិថិជន">
       <datalist id="customerList"></datalist>
+    </div>
+
+    <div class="form-group">
+      <label>លេខទូរស័ព្ទ</label>
+      <input type="tel" id="custPhone" class="input" inputmode="tel" placeholder="ឧ. 012 345 678">
     </div>
 
     <div class="form-group">
@@ -781,6 +803,10 @@
     'ទំព័រដើម': 'Home',
     'ប្រវត្តិ': 'History',
     'របាយការណ៍': 'Report',
+    'បញ្ចូលលេខទូរស័ព្ទរបស់អតិថិជន៖': 'Enter the customer phone number:',
+    'លេខទូរស័ព្ទ': 'Phone number',
+    'Backup ឥឡូវ': 'Backup now',
+    '🔔 កុំភ្លេចចុច Backup ទិន្នន័យ (JSON) ទុកក្នុង Telegram Saved Messages ឬ Google Drive ដើម្បីការពារការបាត់បង់ទិន្នន័យ!': '🔔 Remember to back up your data (JSON) to Telegram Saved Messages or Google Drive to avoid data loss!',
     'ការកំណត់': 'Settings',
     'កត់ត្រាបាញ់ថ្នាំថ្មី': 'New spray record',
     'ទូទៅ': 'General',
@@ -1023,6 +1049,8 @@
               <button class="btn btn-primary btn-sm flex-1" onclick="openSprayModal('${safeName}')">${tr('➕ បាញ់បន្ថែម')}</button>
               ${debt > 0 ? `<button class="btn btn-success btn-sm flex-1" onclick="openPayModal('${safeName}', ${debt})">${tr('💵 សងលុយ')}</button>` : ''}
               <button class="btn btn-outline btn-sm" onclick="copyReceipt('${safeName}')">${tr('📋 ចម្លង')}</button>
+              ${(() => { const ph = customerPhone(c.name); return ph ? `<a class="btn btn-outline btn-sm btn-icon-sm" href="tel:${escapeHtml(ph.replace(/[^\d+]/g, ''))}" aria-label="Call">📞</a>` : `<button class="btn btn-outline btn-sm btn-icon-sm" onclick="addPhoneFor('${safeName}')" aria-label="Add phone">📞+</button>`; })()}
+              <button class="btn btn-outline btn-sm btn-icon-sm" onclick="shareReceipt('${safeName}')" aria-label="Share">📤</button>
             </div>
           </div>
         `;
@@ -1061,6 +1089,8 @@
     document.getElementById('editRecordId').value = '';
     document.getElementById('sprayModalTitle').textContent = tr('➕ កត់ត្រាការបាញ់ថ្នាំ');
     document.getElementById('custName').value = prefillName;
+    document.getElementById('custPhone').value = '';
+    prefillPhone();
     document.getElementById('recordDate').value = today;
     document.getElementById('hectares').value = 1;
     selectRate(40000);
@@ -1126,6 +1156,7 @@
     if (status === 'paid') paid = total;
     else if (status === 'partial') paid = Math.min(total, parseFloat(document.getElementById('paidAmount').value) || 0);
     const note = document.getElementById('recordNote').value.trim();
+    const phone = document.getElementById('custPhone').value.trim();
 
     if (!name || !date || hectares <= 0 || rate <= 0) {
       showToast(`⚠️ ${tr('សូមបំពេញឈ្មោះ ថ្ងៃ ហិកតា និងតម្លៃឱ្យបានត្រឹមត្រូវ')}`);
@@ -1156,7 +1187,7 @@
             if (Number(payments[i].amount || 0) <= 0) payments.splice(i, 1);
           }
         }
-        records[idx] = { ...existing, name, date, hectares, rate, total, paid, note, payments, updatedAt: Date.now() };
+        records[idx] = { ...existing, name, phone, date, hectares, rate, total, paid, note, payments, updatedAt: Date.now() };
       }
       showToast(`✅ ${tr('បានកែប្រែទិន្នន័យរួចរាល់')}`);
     } else {
@@ -1166,7 +1197,7 @@
         return;
       }
       records.push({
-        id: Date.now(), name, date, hectares, rate, total, paid, note, updatedAt: Date.now(),
+        id: Date.now(), name, phone, date, hectares, rate, total, paid, note, updatedAt: Date.now(),
         payments: paid > 0 ? [{ amount: paid, date: paymentDate }] : []
       });
       showToast(`✅ ${tr('បានរក្សាទុកការកត់ត្រាថ្មី')}`);
@@ -1195,6 +1226,7 @@
       : '';
     document.getElementById('paymentDate').value = latestPayment || '';
     document.getElementById('recordNote').value = r.note || '';
+    document.getElementById('custPhone').value = r.phone || '';
     togglePaidInput();
     calcTotal();
     document.getElementById('sprayModal').classList.add('open');
@@ -1246,12 +1278,13 @@
     showToast(`✅ ${tr('បានកត់ត្រាការសងប្រាក់រួចរាល់')}`);
   }
 
-  function copyReceipt(name) {
+  function receiptText(name) {
     const list = records.filter(r => r.name === name);
     const ha = list.reduce((s, r) => s + Number(r.hectares || 0), 0);
     const total = list.reduce((s, r) => s + Number(r.total || 0), 0);
     const paid = list.reduce((s, r) => s + Number(r.paid || 0), 0);
     const debt = Math.max(0, total - paid);
+    const lastDate = list.reduce((m, r) => (r.date > m ? r.date : m), '');
     const text = language === 'en'
       ? `🧾 ${tr('វិក្កយបត្រ៖ ម៉ាឡែន ដ្រូនបាញ់ថ្នាំ')}
 ${tr('អតិថិជន៖ ')}${name}
@@ -1259,6 +1292,7 @@ ${tr('ហិកតាសរុប៖')} ${fmtHa(ha)}
 ${tr('ទឹកប្រាក់សរុប៖')} ${fmtMoney(total, true)}
 ${tr('បានបង់រួច៖')} ${fmtMoney(paid, true)}
 ${tr('នៅជំពាក់៖')} ${fmtMoney(debt, true)}
+${tr('ថ្ងៃចុងក្រោយ៖')} ${lastDate}
 ${tr('សូមអរគុណ!')}`
       : `🧾 វិក្កយបត្រ៖ ម៉ាឡែន ដ្រូនបាញ់ថ្នាំ
 អតិថិជន៖ ${name}
@@ -1266,7 +1300,41 @@ ${tr('សូមអរគុណ!')}`
 ទឹកប្រាក់សរុប៖ ${fmtMoney(total, true)}
 បានបង់រួច៖ ${fmtMoney(paid, true)}
 នៅជំពាក់៖ ${fmtMoney(debt, true)}
+ថ្ងៃចុងក្រោយ៖ ${lastDate}
 សូមអរគុណ!`;
+    return text;
+  }
+
+  function customerPhone(name) {
+    const withPhone = records.filter(r => r.name === name && r.phone).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0));
+    return withPhone.length ? withPhone[0].phone : '';
+  }
+
+  function prefillPhone() {
+    const el = document.getElementById('custPhone');
+    if (el && !el.value) el.value = customerPhone(document.getElementById('custName').value.trim());
+  }
+
+  function addPhoneFor(name) {
+    const phone = (prompt(tr('បញ្ចូលលេខទូរស័ព្ទរបស់អតិថិជន៖'), '') || '').trim();
+    if (!phone) return;
+    const now = Date.now();
+    records = records.map(r => r.name === name ? { ...r, phone, updatedAt: now } : r);
+    persist();
+    renderAll();
+  }
+
+  function shareReceipt(name) {
+    const text = receiptText(name);
+    if (navigator.share) {
+      navigator.share({ text }).catch(err => { if (err.name !== 'AbortError') window.open('https://t.me/share/url?url=%20&text=' + encodeURIComponent(text), '_blank'); });
+    } else {
+      window.open('https://t.me/share/url?url=%20&text=' + encodeURIComponent(text), '_blank');
+    }
+  }
+
+  function copyReceipt(name) {
+    const text = receiptText(name);
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text).then(() => showToast(`📋 ${tr('📋 បានចម្លងវិក្កយបត្រសម្រាប់ Telegram/Messenger')}`));
     } else {
@@ -1304,6 +1372,18 @@ ${tr('សូមអរគុណ!')}`
     updateBackupStatus();
   }
 
+  const BACKUP_REMIND_DAYS = 7;
+  let bannerDismissed = false;
+  function updateBackupBanner() {
+    const el = document.getElementById('backupBanner');
+    if (!el) return;
+    const last = Number(localStorage.getItem(LAST_BACKUP_KEY)) || 0;
+    const due = records.length > 0 && (!last || Date.now() - last >= BACKUP_REMIND_DAYS * 86400000);
+    el.classList.toggle('show', due && !bannerDismissed);
+  }
+  function dismissBackupBanner() { bannerDismissed = true; updateBackupBanner(); }
+  function backupFromBanner() { exportBackup(); updateBackupBanner(); }
+
   function updateBackupStatus() {
     const last = Number(localStorage.getItem(LAST_BACKUP_KEY)) || 0;
     const info = document.getElementById('lastBackupInfo');
@@ -1314,6 +1394,7 @@ ${tr('សូមអរគុណ!')}`
     }
     const stale = records.length && Date.now() - last > 24 * 60 * 60 * 1000;
     document.querySelectorAll('.backup-quick-btn').forEach(b => b.classList.toggle('backup-stale', !!stale));
+    updateBackupBanner();
     return stale;
   }
 
@@ -1610,7 +1691,7 @@ ${tr('សូមអរគុណ!')}`
   setInterval(checkReminder, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminder(); });
   checkReminder();
-  if (updateBackupStatus()) showToast(tr('⚠️ សូម Backup ទិន្នន័យ (មិនបាន Backup លើសពី ១ ថ្ងៃ)'));
+  updateBackupStatus();
   // Telegram Mini App: fill the screen when opened from a bot button/link.
   window.addEventListener('load', () => {
     const tg = window.Telegram && window.Telegram.WebApp;
