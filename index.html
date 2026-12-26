@@ -379,7 +379,7 @@
   <div class="controls-row">
     <input type="date" id="filterDate" class="input" style="max-width: 155px;" onchange="renderAll()">
     <input type="month" id="filterMonth" class="input" style="max-width: 155px; display:none;" onchange="renderAll()">
-    <input type="text" id="searchInput" class="input" placeholder="🔍 ស្វែងរកឈ្មោះអតិថិជន..." oninput="renderAll()">
+    <input type="text" id="searchInput" class="input" autocomplete="off" placeholder="🔍 ស្វែងរកឈ្មោះអតិថិជន..." oninput="renderAll()">
   </div>
 
   <!-- Summary Dashboard -->
@@ -514,9 +514,8 @@
 
     <div class="form-group">
       <label>ឈ្មោះអតិថិជន *</label>
-      <input type="text" id="custName" class="input" list="customerList" oninput="prefillPhone()" placeholder="បញ្ចូល ឬជ្រើសឈ្មោះអតិថិជន">
-      <datalist id="customerList"></datalist>
-    </div>
+      <input type="text" id="custName" class="input" autocomplete="off" oninput="prefillPhone()" placeholder="បញ្ចូល ឬជ្រើសឈ្មោះអតិថិជន">
+          </div>
 
     <div class="form-group">
       <label>លេខទូរស័ព្ទ</label>
@@ -883,10 +882,27 @@
   );
   const originalTextNodes = new WeakMap();
 
-  const today = new Date().toISOString().split('T')[0];
-  document.getElementById('filterDate').value = today;
-  document.getElementById('filterMonth').value = today.slice(0, 7);
-  document.getElementById('recordDate').value = today;
+  const getToday = () => new Date().toLocaleDateString('en-CA');
+  let lastDay = getToday();
+  document.getElementById('filterDate').value = lastDay;
+  document.getElementById('filterMonth').value = lastDay.slice(0, 7);
+  document.getElementById('recordDate').value = lastDay;
+
+  // Auto-advance date fields when the day changes (app left open or resumed).
+  function syncToday() {
+    const t = getToday();
+    if (t === lastDay) return;
+    ['filterDate', 'recordDate', 'paymentDate', 'quickPayDate'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && (!el.value || el.value === lastDay)) el.value = t;
+    });
+    const fm = document.getElementById('filterMonth');
+    if (fm.value === lastDay.slice(0, 7)) fm.value = t.slice(0, 7);
+    lastDay = t;
+    renderAll();
+  }
+  setInterval(syncToday, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncToday(); });
 
   // reveal=true always returns the real KHR value (entry forms and receipts); otherwise masking/currency settings apply.
   function fmtMoney(n, reveal = false) {
@@ -996,7 +1012,6 @@
 
   function updateCustomerDatalist() {
     const names = [...new Set(records.map(r => r.name))];
-    document.getElementById('customerList').innerHTML = names.map(n => `<option value="${escapeHtml(n)}">`).join('');
   }
 
   function escapeHtml(s) {
@@ -1130,14 +1145,14 @@
     document.getElementById('custName').value = prefillName;
     document.getElementById('custPhone').value = '';
     prefillPhone();
-    document.getElementById('recordDate').value = today;
+    document.getElementById('recordDate').value = getToday();
     document.getElementById('hectares').value = 1;
     selectedCrop = '';
     renderCropChips();
     selectRate(40000);
     document.getElementById('payStatus').value = 'debt';
     document.getElementById('paidAmount').value = 0;
-    document.getElementById('paymentDate').value = today;
+    document.getElementById('paymentDate').value = getToday();
     document.getElementById('recordNote').value = '';
     togglePaidInput();
     calcTotal();
@@ -1355,7 +1370,7 @@
     document.getElementById('payCustName').value = name;
     document.getElementById('payModalInfo').innerHTML = `${tr('អតិថិជន៖ ')}<strong>${escapeHtml(name)}</strong><br>${tr('ទឹកប្រាក់នៅជំពាក់៖ ')}<strong class="text-danger">${fmtMoney(debt, true)}</strong>`;
     document.getElementById('quickPayAmount').value = debt;
-    document.getElementById('quickPayDate').value = today;
+    document.getElementById('quickPayDate').value = getToday();
     document.getElementById('payModal').classList.add('open');
   }
 
@@ -1535,7 +1550,7 @@ ${tr('សូមអរគុណ!')}`
   }
 
   function exportBackup() {
-    const filename = `malen-drone-backup-${today}.json`;
+    const filename = `malen-drone-backup-${getToday()}.json`;
     const contents = buildBackupContents();
     markBackupDone();
     if (window.AndroidBackup) {
@@ -1564,7 +1579,7 @@ ${tr('សូមអរគុណ!')}`
     }
     if (!confirm(tr('📤 ចែករំលែកទិន្នន័យនេះទៅ Telegram? វារួមមានឈ្មោះអតិថិជន និងព័ត៌មានបំណុលទាំងអស់។ សូមផ្ញើតែទៅមនុស្សដែលអ្នកទុកចិត្ត។'))) return;
 
-    const filename = `malen-drone-backup-${today}.json`;
+    const filename = `malen-drone-backup-${getToday()}.json`;
     const contents = buildBackupContents();
     markBackupDone();
     if (window.AndroidBackup && window.AndroidBackup.shareBackup) {
