@@ -10,12 +10,25 @@ android {
         applicationId "com.yannmalen546wq.malenapp"
         minSdk 24
         targetSdk 36
-        versionCode 3
-        versionName "1.1.2"
+        versionCode 5
+        versionName "1.5"
+    }
+
+    signingConfigs {
+        malen {
+            storeFile file("malen.keystore")
+            storePassword "malenapp123"
+            keyAlias "malen"
+            keyPassword "malenapp123"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.malen
+        }
         release {
+            signingConfig signingConfigs.malen
             minifyEnabled false
         }
     }
