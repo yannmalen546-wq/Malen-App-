@@ -235,6 +235,7 @@
     .rate-card { position: relative; }
     .rate-card .del-x { position: absolute; top: 2px; right: 6px; font-size: 0.7rem; color: var(--muted); padding: 2px 4px; }
     .rate-grid { margin-bottom: 0; }
+    .seq-no { color: var(--primary-dark); font-weight: 700; margin-right: 2px; }
     .crop-tag { display: inline-block; font-size: 0.68rem; padding: 1px 8px; border-radius: 999px; background: var(--primary-light); color: var(--primary-dark); margin-right: 4px; }
     .note-line { font-size: 0.76rem; margin-top: 4px; padding: 4px 8px; border-radius: 8px; background: #fef9c3; color: #713f12; }
     body.dark .note-line { background: #422006; color: #fde68a; }
@@ -990,7 +991,7 @@
       if (currentPeriod === 'month' && !r.date.startsWith(m)) return false;
       if (q && !r.name.toLowerCase().includes(q) && !(r.note || '').toLowerCase().includes(q)) return false;
       return true;
-    }).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    }).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   }
 
   function updateCustomerDatalist() {
@@ -1033,9 +1034,10 @@
         map[r.name].records.push(r);
         if (r.date > map[r.name].lastDate) map[r.name].lastDate = r.date;
       });
-      const customers = Object.values(map).sort((a, b) => (b.total - b.paid) - (a.total - a.paid));
+      // Map keeps first-recorded order, so earlier customers come first.
+      const customers = Object.values(map);
 
-      container.innerHTML = customers.map(c => {
+      container.innerHTML = customers.map((c, idx) => {
         const debt = Math.max(0, c.total - c.paid);
         const badge = debt <= 0 ? `<span class="badge badge-paid">${tr('បង់រួច')}</span>` : (c.paid > 0 ? `<span class="badge badge-partial">${tr('នៅជំពាក់')}</span>` : `<span class="badge badge-debt">${tr('ជំពាក់ទាំងអស់')}</span>`);
         const safeName = escapeHtml(c.name).replace(/'/g, "\'");
@@ -1065,7 +1067,7 @@
             <div class="card-head">
               <div>
               <button type="button" class="cust-name customer-name-toggle" data-customer-name="${escapeHtml(c.name)}" aria-expanded="${detailsExpanded}" onclick="toggleCustomerDetails(this)">
-                ${escapeHtml(c.name)} <span aria-hidden="true">${detailsExpanded ? '▾' : '▸'}</span>
+                <span class="seq-no">${idx + 1}.</span> ${escapeHtml(c.name)} <span aria-hidden="true">${detailsExpanded ? '▾' : '▸'}</span>
               </button>
                 <div class="cust-meta">${c.count}${tr(' ដង • ')}${tr('ថ្ងៃចុងក្រោយ៖')}${c.lastDate}</div>
                 ${(() => { const crops = [...new Set(c.records.map(r => r.crop).filter(Boolean))]; return crops.length ? `<div class="cust-meta">${crops.map(x => `<span class="crop-tag">${escapeHtml(x)}</span>`).join('')}</div>` : ''; })()}
@@ -1093,14 +1095,14 @@
         `;
       }).join('');
     } else {
-      container.innerHTML = list.map(r => {
+      container.innerHTML = list.map((r, idx) => {
         const debt = Math.max(0, r.total - r.paid);
         const badge = debt <= 0 ? `<span class="badge badge-paid">${tr('បង់រួច')}</span>` : (r.paid > 0 ? `<span class="badge badge-partial">${tr('បង់ខ្លះ')}</span>` : `<span class="badge badge-debt">${tr('ជំពាក់')}</span>`);
         return `
           <div class="item-card">
             <div class="card-head">
               <div>
-                <div class="cust-name">${escapeHtml(r.name)}</div>
+                <div class="cust-name"><span class="seq-no">${idx + 1}.</span> ${escapeHtml(r.name)}</div>
                 <div class="cust-meta">📅 ${r.date} • ${fmtHa(r.hectares)} × ${fmtMoney(r.rate)}${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
                 ${r.note ? `<div class="note-line">📝 ${escapeHtml(r.note)}</div>` : ''}
               </div>
