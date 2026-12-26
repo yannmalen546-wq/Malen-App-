@@ -1090,12 +1090,25 @@ ${tr('សូមអរគុណ!')}`
   const BACKUP_FORMAT_VERSION = 2;
   const LAST_BACKUP_KEY = 'malen_app_last_backup_v1';
 
+  // Every localStorage key this app uses; the last-backup time is not restored on import.
+  const APP_STORAGE_KEYS = [STORAGE_KEY, LANGUAGE_KEY, 'malen_app_google_client_id_v1', LAST_BACKUP_KEY];
+
+  function collectAppStorage() {
+    const out = {};
+    APP_STORAGE_KEYS.forEach(k => {
+      const v = localStorage.getItem(k);
+      if (v !== null) out[k] = v;
+    });
+    return out;
+  }
+
   function buildBackupContents() {
     return JSON.stringify({
       app: 'malen-app',
       version: BACKUP_FORMAT_VERSION,
       exportedAt: new Date().toISOString(),
-      records
+      records,
+      localStorage: collectAppStorage()
     }, null, 2);
   }
 
@@ -1180,9 +1193,14 @@ ${tr('សូមអរគុណ!')}`
     if (!confirm(tr('ការនាំចូលនឹងជំនួសទិន្នន័យបច្ចុប្បន្នទាំងអស់ តើបន្តមែនទេ?'))) return false;
     records = list.map(record => ({ ...record, updatedAt: Date.now() }));
     persist();
-    renderAll();
+    const saved = !Array.isArray(data) && data.localStorage && typeof data.localStorage === 'object' ? data.localStorage : {};
+    APP_STORAGE_KEYS.forEach(k => {
+      if (k !== STORAGE_KEY && k !== LAST_BACKUP_KEY && typeof saved[k] === 'string') localStorage.setItem(k, saved[k]);
+    });
     closeModal('settingsModal');
     showToast(`✅ ${tr('បាននាំចូលទិន្នន័យជោគជ័យ')}`);
+    // Give the IndexedDB/native writes a moment to finish before reloading with the restored state.
+    setTimeout(() => location.reload(), 600);
     return true;
   }
 
