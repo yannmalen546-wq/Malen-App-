@@ -464,13 +464,6 @@
     <div class="set-row"><div class="set-label" style="font-size:0.78rem; color:var(--muted); font-weight:400;">ទិន្នន័យត្រូវបានរក្សាទុកក្នុងទូរស័ព្ទនេះ (Local database) ប្រើបានដោយគ្មានអ៊ីនធឺណិត។ សូម Backup ទុកជាប្រចាំ។<span class="set-sub" id="lastBackupInfo"></span></div></div>
     <div class="set-row tap" onclick="exportBackup()"><div class="set-ico" style="background:#d1fae5;">💾</div><div class="set-label">ទាញយកទិន្នន័យ (Export JSON)</div><span class="set-arrow">›</span></div>
     <label class="set-row tap"><div class="set-ico" style="background:#dbeafe;">📂</div><div class="set-label">នាំចូលទិន្នន័យ (Import JSON)</div><span class="set-arrow">›</span><input type="file" accept=".json" style="display:none;" onchange="importBackup(event)"></label>
-    <div class="set-title" style="margin-top:14px;">☁️ Cloud Sync (Cloudflare)</div>
-    <div class="set-row"><div class="set-label" style="font-size:0.78rem; color:var(--muted); font-weight:400;">រក្សាទុកក្នុងទូរស័ព្ទជានិច្ច។ ពេលមានអ៊ីនធឺណិត នឹង Backup ឡើង Cloud ដោយស្វ័យប្រវត្តិ។ បើគ្មានអ៊ីនធឺណិត នឹងរង់ចាំ ហើយផ្ញើពេលមានវិញ។<span class="set-sub" id="cloudStatus"></span></div></div>
-    <div class="set-row"><div class="set-label">Worker URL</div><input id="cloudUrl" type="url" placeholder="https://xxx.workers.dev" style="flex:1;min-width:0;max-width:60%;padding:8px;border:1px solid var(--border,#ddd);border-radius:8px;" onchange="saveCloudConfig()"></div>
-    <div class="set-row"><div class="set-label">Secret Key</div><input id="cloudSecret" type="password" placeholder="SYNC_SECRET" style="flex:1;min-width:0;max-width:60%;padding:8px;border:1px solid var(--border,#ddd);border-radius:8px;" onchange="saveCloudConfig()"></div>
-    <div class="set-row"><div class="set-label">Auto Backup ឡើង Cloud</div><input id="cloudAuto" type="checkbox" onchange="saveCloudConfig()"></div>
-    <div class="set-row tap" onclick="cloudBackupNow(true)"><div class="set-ico" style="background:#fef3c7;">☁️</div><div class="set-label">Backup ឥឡូវនេះ</div><span class="set-arrow">›</span></div>
-    <div class="set-row tap" onclick="cloudRestore()"><div class="set-ico" style="background:#ede9fe;">⬇️</div><div class="set-label">ទាញទិន្នន័យពី Cloud មកវិញ</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="shareAllData()"><div class="set-ico" style="background:#cffafe;">📤</div><div class="set-label">ចែករំលែកទិន្នន័យទាំងអស់</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="clearAllData()"><div class="set-ico" style="background:#fee2e2;">🗑️</div><div class="set-label" style="color:var(--danger);">លុបទិន្នន័យទាំងអស់</div><span class="set-arrow">›</span></div>
   </div>
@@ -901,7 +894,6 @@
 
   function persist() {
     saveLocalRecords();
-    markCloudDirty();
     const locale = language === 'en' ? 'en-US' : 'km-KH';
     document.getElementById('saveStatus').textContent = `✅ ${tr('បានរក្សាទុកស្វ័យប្រវត្តិ')} (${new Date().toLocaleTimeString(locale, {hour:'2-digit', minute:'2-digit'})})`;
   }
@@ -1414,100 +1406,13 @@ ${tr('សូមអរគុណ!')}`
   }
 
 
-  // ----- Cloudflare auto sync: local save always works; upload when online, retry when back online -----
-  const CLOUD_KEY = 'malen_app_cloud_v1';
-  const CLOUD_DIRTY_KEY = 'malen_app_cloud_dirty_v1';
-  const CLOUD_LAST_KEY = 'malen_app_cloud_last_v1';
-  let cloudTimer = null, cloudBusy = false;
-  function cloudConfig() {
-    try { return JSON.parse(localStorage.getItem(CLOUD_KEY)) || {}; } catch { return {}; }
-  }
-  function cloudEndpoint(cfg) { return String(cfg.url || '').trim().replace(/\/+$/, '') + '/api/backup'; }
-  function cloudReady(cfg) { return !!(cfg.url && cfg.secret); }
-  function setCloudStatus(msg) {
-    const el = document.getElementById('cloudStatus');
-    if (el) el.textContent = msg;
-  }
-  function refreshCloudStatus() {
-    const cfg = cloudConfig();
-    const last = Number(localStorage.getItem(CLOUD_LAST_KEY)) || 0;
-    let msg;
-    if (!cloudReady(cfg)) msg = 'មិនទាន់កំណត់ Cloud';
-    else if (localStorage.getItem(CLOUD_DIRTY_KEY) === '1') msg = navigator.onLine ? 'កំពុងរង់ចាំ Backup…' : 'គ្មានអ៊ីនធឺណិត – នឹង Backup ពេលមានអ៊ីនធឺណិត';
-    else msg = last ? 'Cloud Backup ចុងក្រោយ៖ ' + new Date(last).toLocaleString() : 'ភ្ជាប់រួច';
-    setCloudStatus(msg);
-  }
-  function renderCloudSettings() {
-    const cfg = cloudConfig();
-    const u = document.getElementById('cloudUrl'), k = document.getElementById('cloudSecret'), a = document.getElementById('cloudAuto');
-    if (!u) return;
-    u.value = cfg.url || ''; k.value = cfg.secret || ''; a.checked = cfg.auto !== false;
-    refreshCloudStatus();
-  }
-  function saveCloudConfig() {
-    const cfg = {
-      url: document.getElementById('cloudUrl').value.trim(),
-      secret: document.getElementById('cloudSecret').value.trim(),
-      auto: document.getElementById('cloudAuto').checked
-    };
-    localStorage.setItem(CLOUD_KEY, JSON.stringify(cfg));
-    if (cloudReady(cfg) && cfg.auto) markCloudDirty();
-    refreshCloudStatus();
-  }
-  function markCloudDirty() {
-    const cfg = cloudConfig();
-    if (!cloudReady(cfg) || cfg.auto === false) return;
-    localStorage.setItem(CLOUD_DIRTY_KEY, '1');
-    clearTimeout(cloudTimer);
-    cloudTimer = setTimeout(() => cloudBackupNow(false), 3000);
-  }
-  async function cloudBackupNow(manual) {
-    const cfg = cloudConfig();
-    if (!cloudReady(cfg)) { if (manual) showToast('❌ សូមបញ្ចូល Worker URL និង Secret Key សិន'); return; }
-    if (!navigator.onLine) { localStorage.setItem(CLOUD_DIRTY_KEY, '1'); refreshCloudStatus(); if (manual) showToast('📴 គ្មានអ៊ីនធឺណិត – នឹង Backup ពេលមានវិញ'); return; }
-    if (cloudBusy) return;
-    cloudBusy = true;
-    const body = buildBackupContents();
-    try {
-      const res = await fetch(cloudEndpoint(cfg), { method: 'POST', headers: { 'Authorization': 'Bearer ' + cfg.secret, 'Content-Type': 'application/json' }, body });
-      if (!res.ok) throw new Error(res.status === 401 ? 'Secret Key មិនត្រឹមត្រូវ' : 'HTTP ' + res.status);
-      localStorage.setItem(CLOUD_LAST_KEY, String(Date.now()));
-      if (buildBackupContents().replace(/"exportedAt": "[^"]*"/, '') === body.replace(/"exportedAt": "[^"]*"/, '')) localStorage.removeItem(CLOUD_DIRTY_KEY);
-      else markCloudDirty();
-      markBackupDone();
-      if (manual) showToast('✅ Backup ឡើង Cloud ជោគជ័យ');
-    } catch (err) {
-      localStorage.setItem(CLOUD_DIRTY_KEY, '1');
-      if (manual) showToast('❌ Backup មិនបាន៖ ' + err.message);
-    } finally {
-      cloudBusy = false;
-      refreshCloudStatus();
-    }
-  }
-  async function cloudRestore() {
-    const cfg = cloudConfig();
-    if (!cloudReady(cfg)) { showToast('❌ សូមបញ្ចូល Worker URL និង Secret Key សិន'); return; }
-    if (!navigator.onLine) { showToast('📴 ត្រូវការអ៊ីនធឺណិត'); return; }
-    try {
-      const res = await fetch(cloudEndpoint(cfg), { headers: { 'Authorization': 'Bearer ' + cfg.secret } });
-      if (res.status === 404) { showToast('ℹ️ មិនទាន់មាន Backup នៅ Cloud'); return; }
-      if (!res.ok) throw new Error(res.status === 401 ? 'Secret Key មិនត្រឹមត្រូវ' : 'HTTP ' + res.status);
-      applyBackupData(await res.json());
-    } catch (err) {
-      showToast('❌ ទាញមិនបាន៖ ' + err.message);
-    }
-  }
-  window.addEventListener('online', () => { if (localStorage.getItem(CLOUD_DIRTY_KEY) === '1') cloudBackupNow(false); else refreshCloudStatus(); });
-  window.addEventListener('offline', refreshCloudStatus);
-  setTimeout(() => { if (localStorage.getItem(CLOUD_DIRTY_KEY) === '1') cloudBackupNow(false); }, 4000);
-
   // ----- Views / navigation -----
   let currentView = 'home';
   function switchView(view) {
     currentView = view;
     document.body.dataset.view = view;
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
-    if (view === 'settings') { renderSettingsUI(); renderCloudSettings(); window.scrollTo(0, 0); return; }
+    if (view === 'settings') { renderSettingsUI(); window.scrollTo(0, 0); return; }
     // Home: customer debts (today filter); History: every record.
     setPeriod(view === 'home' ? 'day' : 'all');
     switchTab(view === 'home' ? 'customers' : 'records');
