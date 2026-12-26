@@ -232,6 +232,12 @@
       border: 2px solid var(--border); border-radius: 14px; padding: 10px 6px;
       text-align: center; cursor: pointer; background: white;
     }
+    .rate-card { position: relative; }
+    .rate-card .del-x { position: absolute; top: 2px; right: 6px; font-size: 0.7rem; color: var(--muted); padding: 2px 4px; }
+    .rate-grid { margin-bottom: 0; }
+    .crop-tag { display: inline-block; font-size: 0.68rem; padding: 1px 8px; border-radius: 999px; background: var(--primary-light); color: var(--primary-dark); margin-right: 4px; }
+    .note-line { font-size: 0.76rem; margin-top: 4px; padding: 4px 8px; border-radius: 8px; background: #fef9c3; color: #713f12; }
+    body.dark .note-line { background: #422006; color: #fde68a; }
     .rate-card.active { border-color: var(--primary); background: var(--primary-light); }
     .rate-card strong { display: block; font-size: 0.9rem; color: var(--primary-dark); }
     .rate-card span { font-size: 0.7rem; color: var(--muted); }
@@ -542,21 +548,14 @@
 
     <div class="form-group">
       <label>តម្លៃក្នុង 1 ហិកតា *</label>
-      <div class="rate-grid">
-        <div class="rate-card active" data-rate="40000" onclick="selectRate(40000)">
-          <strong>40,000៛</strong>
-          <span>តម្លៃស្តង់ដារ</span>
-        </div>
-        <div class="rate-card" data-rate="35000" onclick="selectRate(35000)">
-          <strong>35,000៛</strong>
-          <span>តម្លៃពិសេស</span>
-        </div>
-        <div class="rate-card" data-rate="custom" onclick="selectRate('custom')">
-          <strong>ផ្ទាល់ខ្លួន</strong>
-          <span>កំណត់តម្លៃ</span>
-        </div>
-      </div>
+      <div class="rate-grid" id="rateGrid"></div>
       <input type="number" id="customRate" class="input" placeholder="បញ្ចូលតម្លៃក្នុង 1 ហិកតា (រៀល)" style="margin-top:8px; display:none;" oninput="calcTotal()">
+      <button type="button" class="btn btn-outline btn-sm" id="saveRateBtn" style="margin-top:6px; display:none;" onclick="saveCustomRate()">💾 រក្សាទុកតម្លៃនេះទុកប្រើលើកក្រោយ</button>
+    </div>
+
+    <div class="form-group">
+      <label>ប្រភេទការងារ / ដំណាំ</label>
+      <div class="chip-row" id="cropChips"></div>
     </div>
 
     <div class="total-preview">
@@ -630,8 +629,11 @@
   const PIN_KEY = 'malen_app_pin_v1';
   const DEFAULT_SETTINGS = {
     dark: false, theme: 'emerald', currency: 'KHR', usdRate: 4000,
-    sound: true, reminder: false, reminderTime: '20:30', hideAmounts: false
+    sound: true, reminder: false, reminderTime: '20:30', hideAmounts: false,
+    rates: [], crops: []
   };
+  const BASE_RATES = [40000, 35000];
+  const BASE_CROPS = ['បាញ់ស្រូវ', 'ចន្ទី', 'ដំឡូងមី', 'ពោត'];
   const THEMES = {
     emerald: ['#059669', '#047857', '#d1fae5'],
     blue: ['#2563eb', '#1d4ed8', '#dbeafe'],
@@ -803,6 +805,16 @@
     'ទំព័រដើម': 'Home',
     'ប្រវត្តិ': 'History',
     'របាយការណ៍': 'Report',
+    'ប្រភេទការងារ / ដំណាំ': 'Work type / crop',
+    '➕ បន្ថែម': '➕ Add',
+    '💾 រក្សាទុកតម្លៃនេះទុកប្រើលើកក្រោយ': '💾 Save this rate for later',
+    'តម្លៃរក្សាទុក': 'Saved rate',
+    'បញ្ចូលឈ្មោះដំណាំ/ប្រភេទការងារថ្មី៖': 'Enter a new crop/work type:',
+    'សូមបញ្ចូលតម្លៃឲ្យត្រឹមត្រូវ': 'Please enter a valid rate',
+    'បានរក្សាទុកតម្លៃ': 'Rate saved',
+    'លុបតម្លៃនេះចេញពីបញ្ជី?': 'Remove this rate from the list?',
+    'លុបប្រភេទនេះចេញពីបញ្ជី?': 'Remove this type from the list?',
+    'បាញ់ស្រូវ': 'Rice spraying', 'ចន្ទី': 'Cashew', 'ដំណាំ': 'Crop', 'ដំឡូងមី': 'Cassava', 'ពោត': 'Corn',
     'បញ្ចូលលេខទូរស័ព្ទរបស់អតិថិជន៖': 'Enter the customer phone number:',
     'លេខទូរស័ព្ទ': 'Phone number',
     'Backup ឥឡូវ': 'Backup now',
@@ -1019,7 +1031,8 @@
             : '';
           return `
             <div style="padding:7px 0; border-bottom:1px solid var(--border);">
-              <div class="cust-meta">${tr('🚁 ថ្ងៃបាញ់ថ្នាំ៖ ')}${escapeHtml(r.date || '')}</div>
+              <div class="cust-meta">${tr('🚁 ថ្ងៃបាញ់ថ្នាំ៖ ')}${escapeHtml(r.date || '')}${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
+              ${r.note ? `<div class="note-line">📝 ${escapeHtml(r.note)}</div>` : ''}
               ${recordDebt > 0 ? `<div class="cust-meta text-danger">${tr('📌 ថ្ងៃជំពាក់៖ ')}${escapeHtml(r.date || '')} • ${fmtMoney(recordDebt)}</div>` : ''}
               ${paymentDetails}${unknownPayment}
             </div>
@@ -1033,6 +1046,8 @@
                 ${escapeHtml(c.name)} <span aria-hidden="true">${detailsExpanded ? '▾' : '▸'}</span>
               </button>
                 <div class="cust-meta">${c.count}${tr(' ដង • ')}${tr('ថ្ងៃចុងក្រោយ៖')}${c.lastDate}</div>
+                ${(() => { const crops = [...new Set(c.records.map(r => r.crop).filter(Boolean))]; return crops.length ? `<div class="cust-meta">${crops.map(x => `<span class="crop-tag">${escapeHtml(x)}</span>`).join('')}</div>` : ''; })()}
+                ${(() => { const n = c.records.filter(r => r.note).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0))[0]; return n ? `<div class="note-line">📝 ${escapeHtml(n.note)}</div>` : ''; })()}
               </div>
               ${badge}
             </div>
@@ -1064,8 +1079,8 @@
             <div class="card-head">
               <div>
                 <div class="cust-name">${escapeHtml(r.name)}</div>
-                <div class="cust-meta">📅 ${r.date} • ${fmtHa(r.hectares)} × ${fmtMoney(r.rate)}</div>
-                ${r.note ? `<div class="cust-meta">📝 ${escapeHtml(r.note)}</div>` : ''}
+                <div class="cust-meta">📅 ${r.date} • ${fmtHa(r.hectares)} × ${fmtMoney(r.rate)}${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
+                ${r.note ? `<div class="note-line">📝 ${escapeHtml(r.note)}</div>` : ''}
               </div>
               ${badge}
             </div>
@@ -1093,6 +1108,8 @@
     prefillPhone();
     document.getElementById('recordDate').value = today;
     document.getElementById('hectares').value = 1;
+    selectedCrop = '';
+    renderCropChips();
     selectRate(40000);
     document.getElementById('payStatus').value = 'debt';
     document.getElementById('paidAmount').value = 0;
@@ -1114,11 +1131,69 @@
   }
   function setHectare(v) { document.getElementById('hectares').value = v; calcTotal(); }
 
+  let selectedCrop = '';
+  const allRates = () => [...new Set([...BASE_RATES, ...(settings.rates || [])])];
+  const allCrops = () => [...new Set([...BASE_CROPS, ...(settings.crops || [])])];
+
+  function renderRateCards() {
+    const grid = document.getElementById('rateGrid');
+    grid.innerHTML = allRates().map(r => {
+      const extra = !BASE_RATES.includes(r);
+      return `<div class="rate-card${String(selectedRate) === String(r) ? ' active' : ''}" data-rate="${r}" onclick="selectRate(${r})">${extra ? `<span class="del-x" onclick="event.stopPropagation(); removeRate(${r})" aria-label="លុប">✕</span>` : ''}<strong>${r.toLocaleString('en-US')}៛</strong><span>${r === 40000 ? 'តម្លៃស្តង់ដារ' : r === 35000 ? 'តម្លៃពិសេស' : 'តម្លៃរក្សាទុក'}</span></div>`;
+    }).join('') + `<div class="rate-card${selectedRate === 'custom' ? ' active' : ''}" data-rate="custom" onclick="selectRate('custom')"><strong>ផ្ទាល់ខ្លួន</strong><span>កំណត់តម្លៃ</span></div>`;
+    applyLanguage();
+  }
+
   function selectRate(rate) {
     selectedRate = rate;
-    document.querySelectorAll('.rate-card').forEach(c => c.classList.toggle('active', String(c.dataset.rate) === String(rate)));
+    renderRateCards();
     document.getElementById('customRate').style.display = rate === 'custom' ? 'block' : 'none';
+    document.getElementById('saveRateBtn').style.display = rate === 'custom' ? 'inline-block' : 'none';
     calcTotal();
+  }
+
+  function saveCustomRate() {
+    const v = Math.round(parseFloat(document.getElementById('customRate').value) || 0);
+    if (v <= 0) { showToast(`⚠️ ${tr('សូមបញ្ចូលតម្លៃឲ្យត្រឹមត្រូវ')}`); return; }
+    if (!allRates().includes(v)) { settings.rates = [...(settings.rates || []), v]; saveSettings(); }
+    document.getElementById('customRate').value = '';
+    selectRate(v);
+    showToast(`✅ ${tr('បានរក្សាទុកតម្លៃ')}`);
+  }
+
+  function removeRate(v) {
+    if (!confirm(tr('លុបតម្លៃនេះចេញពីបញ្ជី?'))) return;
+    settings.rates = (settings.rates || []).filter(r => r !== v);
+    saveSettings();
+    if (String(selectedRate) === String(v)) selectedRate = 40000;
+    selectRate(selectedRate);
+  }
+
+  function renderCropChips() {
+    const el = document.getElementById('cropChips');
+    el.innerHTML = allCrops().map(c => {
+      const extra = !BASE_CROPS.includes(c);
+      return `<button type="button" class="chip${selectedCrop === c ? ' active' : ''}" onclick="selectCrop(this.dataset.crop)" data-crop="${escapeHtml(c)}">${escapeHtml(c)}${extra ? ` <span onclick="event.stopPropagation(); removeCrop(this.parentElement.dataset.crop)" aria-label="លុប">✕</span>` : ''}</button>`;
+    }).join('') + `<button type="button" class="chip" onclick="addCrop()">➕ បន្ថែម</button>`;
+    applyLanguage();
+  }
+
+  function selectCrop(c) { selectedCrop = selectedCrop === c ? '' : c; renderCropChips(); }
+
+  function addCrop() {
+    const name = (prompt(tr('បញ្ចូលឈ្មោះដំណាំ/ប្រភេទការងារថ្មី៖'), '') || '').trim();
+    if (!name) return;
+    if (!allCrops().includes(name)) { settings.crops = [...(settings.crops || []), name]; saveSettings(); }
+    selectedCrop = name;
+    renderCropChips();
+  }
+
+  function removeCrop(c) {
+    if (!confirm(tr('លុបប្រភេទនេះចេញពីបញ្ជី?'))) return;
+    settings.crops = (settings.crops || []).filter(x => x !== c);
+    saveSettings();
+    if (selectedCrop === c) selectedCrop = '';
+    renderCropChips();
   }
 
   function getActiveRate() {
@@ -1157,6 +1232,7 @@
     else if (status === 'partial') paid = Math.min(total, parseFloat(document.getElementById('paidAmount').value) || 0);
     const note = document.getElementById('recordNote').value.trim();
     const phone = document.getElementById('custPhone').value.trim();
+    const crop = selectedCrop;
 
     if (!name || !date || hectares <= 0 || rate <= 0) {
       showToast(`⚠️ ${tr('សូមបំពេញឈ្មោះ ថ្ងៃ ហិកតា និងតម្លៃឱ្យបានត្រឹមត្រូវ')}`);
@@ -1187,7 +1263,7 @@
             if (Number(payments[i].amount || 0) <= 0) payments.splice(i, 1);
           }
         }
-        records[idx] = { ...existing, name, phone, date, hectares, rate, total, paid, note, payments, updatedAt: Date.now() };
+        records[idx] = { ...existing, name, phone, crop, date, hectares, rate, total, paid, note, payments, updatedAt: Date.now() };
       }
       showToast(`✅ ${tr('បានកែប្រែទិន្នន័យរួចរាល់')}`);
     } else {
@@ -1197,7 +1273,7 @@
         return;
       }
       records.push({
-        id: Date.now(), name, phone, date, hectares, rate, total, paid, note, updatedAt: Date.now(),
+        id: Date.now(), name, phone, crop, date, hectares, rate, total, paid, note, updatedAt: Date.now(),
         payments: paid > 0 ? [{ amount: paid, date: paymentDate }] : []
       });
       showToast(`✅ ${tr('បានរក្សាទុកការកត់ត្រាថ្មី')}`);
@@ -1216,7 +1292,10 @@
     document.getElementById('custName').value = r.name;
     document.getElementById('recordDate').value = r.date;
     document.getElementById('hectares').value = r.hectares;
-    if (r.rate === 40000 || r.rate === 35000) selectRate(r.rate);
+    selectedCrop = r.crop || '';
+    if (selectedCrop && !allCrops().includes(selectedCrop)) { settings.crops = [...(settings.crops || []), selectedCrop]; saveSettings(); }
+    renderCropChips();
+    if (allRates().includes(Number(r.rate))) selectRate(Number(r.rate));
     else { selectRate('custom'); document.getElementById('customRate').value = r.rate; }
     if (r.paid >= r.total) document.getElementById('payStatus').value = 'paid';
     else if (r.paid > 0) { document.getElementById('payStatus').value = 'partial'; document.getElementById('paidAmount').value = r.paid; }
