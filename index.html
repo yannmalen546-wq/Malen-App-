@@ -593,6 +593,21 @@
 </div>
 
 <!-- Quick Payment Modal -->
+<div class="modal-backdrop" id="shareModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>📤 ចែករំលែកវិក្កយបត្រ</h2>
+      <button class="close-btn" onclick="closeModal('shareModal')">✕</button>
+    </div>
+    <div style="display:grid; gap:8px;">
+      <button class="btn btn-outline" onclick="shareVia('system')">📱 ចែករំលែក (កម្មវិធីផ្សេងៗ)</button>
+      <button class="btn btn-outline" onclick="shareVia('messenger')">💬 Messenger</button>
+      <button class="btn btn-outline" onclick="shareVia('telegram')">✈️ Telegram</button>
+      <button class="btn btn-outline" onclick="shareVia('copy')">📋 ចម្លងអត្ថបទ</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="payModal">
   <div class="modal">
     <div class="modal-head">
@@ -805,6 +820,11 @@
     'ទំព័រដើម': 'Home',
     'ប្រវត្តិ': 'History',
     'របាយការណ៍': 'Report',
+    '📤 ចែករំលែកវិក្កយបត្រ': '📤 Share receipt',
+    '📱 ចែករំលែក (កម្មវិធីផ្សេងៗ)': '📱 Share (other apps)',
+    '📋 ចម្លងអត្ថបទ': '📋 Copy text',
+    'បានចម្លងវិក្កយបត្រ សូមបិទភ្ជាប់ក្នុង Messenger': 'Receipt copied — paste it in Messenger',
+    'សូមចម្លងអត្ថបទដោយដៃ': 'Please copy the text manually',
     'បន្ថែមតម្លៃ': 'Add rate',
     'បញ្ចូលតម្លៃក្នុង 1 ហិកតា (រៀល)': 'Enter price per hectare (KHR)',
     'ប្រភេទការងារ / ដំណាំ': 'Work type / crop',
@@ -1412,13 +1432,39 @@ ${tr('សូមអរគុណ!')}`
     renderAll();
   }
 
+  let shareTarget = '';
   function shareReceipt(name) {
-    const text = receiptText(name);
-    if (navigator.share) {
-      navigator.share({ text }).catch(err => { if (err.name !== 'AbortError') window.open('https://t.me/share/url?url=%20&text=' + encodeURIComponent(text), '_blank'); });
-    } else {
-      window.open('https://t.me/share/url?url=%20&text=' + encodeURIComponent(text), '_blank');
+    shareTarget = name;
+    document.getElementById('shareModal').classList.add('open');
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+  }
+
+  async function shareVia(kind) {
+    const text = receiptText(shareTarget);
+    closeModal('shareModal');
+    if (kind === 'system') {
+      if (navigator.share) navigator.share({ text }).catch(() => {});
+      else if (await copyText(text)) showToast(`📋 ${tr('📋 បានចម្លងវិក្កយបត្រសម្រាប់ Telegram/Messenger')}`);
+      return;
     }
+    if (kind === 'telegram') {
+      window.open('https://t.me/share/url?url=%20&text=' + encodeURIComponent(text), '_blank');
+      return;
+    }
+    if (kind === 'messenger') {
+      // Messenger has no text-prefill deep link, so copy the receipt and open Messenger to paste it.
+      const ok = await copyText(text);
+      showToast(ok ? `📋 ${tr('បានចម្លងវិក្កយបត្រ សូមបិទភ្ជាប់ក្នុង Messenger')}` : tr('សូមចម្លងអត្ថបទដោយដៃ'));
+      if (!ok) { prompt(tr('ចម្លងវិក្កយបត្រនេះ៖'), text); }
+      setTimeout(() => { window.location.href = 'fb-messenger://'; }, 700);
+      setTimeout(() => { if (!document.hidden) window.open('https://www.messenger.com/', '_blank'); }, 2200);
+      return;
+    }
+    if (await copyText(text)) showToast(`📋 ${tr('📋 បានចម្លងវិក្កយបត្រសម្រាប់ Telegram/Messenger')}`);
+    else prompt(tr('ចម្លងវិក្កយបត្រនេះ៖'), text);
   }
 
   function copyReceipt(name) {
