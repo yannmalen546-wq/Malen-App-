@@ -1079,7 +1079,7 @@
             : '';
           return `
             <div style="padding:7px 0; border-bottom:1px solid var(--border);">
-              <div class="cust-meta">${tr('🚁 ថ្ងៃបាញ់ថ្នាំ៖ ')}${escapeHtml(r.date || '')}${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
+              <div class="cust-meta">${tr('🚁 ថ្ងៃបាញ់ថ្នាំ៖ ')}${escapeHtml(r.date || '')} • <strong>${fmtHa(r.hectares)}</strong>${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
               ${r.note ? `<div class="note-line">📝 ${escapeHtml(r.note)}</div>` : ''}
               ${recordDebt > 0 ? `<div class="cust-meta text-danger">${tr('📌 ថ្ងៃជំពាក់៖ ')}${escapeHtml(r.date || '')} • ${fmtMoney(recordDebt)}</div>` : ''}
               ${paymentDetails}${unknownPayment}
