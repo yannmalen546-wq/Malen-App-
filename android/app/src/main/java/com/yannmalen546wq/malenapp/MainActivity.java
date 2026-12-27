@@ -329,6 +329,11 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String securityStatus() {
+            return SecurityCheck.status(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public void pickContact() {
             runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_PICK,

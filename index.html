@@ -767,6 +767,7 @@
     '📂 នាំចូលទិន្នន័យ (Import JSON)': '📂 Import data (JSON)',
     'ទាញយកបញ្ជី Excel (CSV)': 'Export list (Excel CSV)',
     'ទាញយកបញ្ជី PDF': 'Export list (PDF)',
+    'ឧបករណ៍នេះមិនមានសុវត្ថិភាព សកម្មភាពនេះត្រូវបានរារាំង': 'This device is not secure; this action is blocked',
     'ឧបករណ៍នេះមិនគាំទ្រការជ្រើសពី Contacts ទេ': 'This device does not support picking from Contacts',
     '📤 ចែករំលែកទិន្នន័យទាំងអស់': '📤 Share all data',
     '🗑️ លុបទិន្នន័យទាំងអស់': '🗑️ Delete all data',
@@ -1273,9 +1274,61 @@
     }
   }
 
+  // ----- Security -----
+  // Set to your own HTTPS backend to receive alerts (events only, no customer data). Empty = local log only.
+  const SECURITY_ALERT_URL = '';
+  const SECURITY_LOG_KEY = 'malen_app_security_log_v1';
+  let securityBlocked = false;
+
+  function sanitizeText(value, max = 120) {
+    return String(value ?? '')
+      .replace(/[\u0000-\u001F\u007F<>`\\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, max);
+  }
+
+  function sanitizePhone(value) {
+    return String(value ?? '').replace(/[^0-9+\-() ]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  }
+
+  function logSecurityEvent(type, detail = '') {
+    const entry = { type, detail: sanitizeText(detail, 200), at: new Date().toISOString() };
+    let log = [];
+    try { log = JSON.parse(localStorage.getItem(SECURITY_LOG_KEY) || '[]'); } catch { log = []; }
+    log.push(entry);
+    localStorage.setItem(SECURITY_LOG_KEY, JSON.stringify(log.slice(-50)));
+    if (SECURITY_ALERT_URL.startsWith('https://')) {
+      fetch(SECURITY_ALERT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app: 'malen-app', ...entry }),
+        keepalive: true
+      }).catch(() => {});
+    }
+  }
+
+  function guardSensitive() {
+    if (!securityBlocked) return true;
+    showToast('🛡️ ' + tr('ឧបករណ៍នេះមិនមានសុវត្ថិភាព សកម្មភាពនេះត្រូវបានរារាំង'));
+    return false;
+  }
+
+  (function checkDeviceSecurity() {
+    if (!window.AndroidBackup || !window.AndroidBackup.securityStatus) return;
+    try {
+      const st = JSON.parse(window.AndroidBackup.securityStatus());
+      const issues = ['rooted', 'tampered', 'debuggable', 'emulator'].filter(k => st[k]);
+      if (!issues.length) return;
+      logSecurityEvent('device_suspicious', issues.join(','));
+      // Emulator/debuggable are only logged; root and a modified APK block sensitive actions.
+      if (st.rooted || st.tampered) securityBlocked = true;
+    } catch { /* ignore */ }
+  })();
+
   function saveRecord() {
     const id = document.getElementById('editRecordId').value;
-    const name = document.getElementById('custName').value.trim();
+    const name = sanitizeText(document.getElementById('custName').value, 80);
     const date = document.getElementById('recordDate').value;
     const hectares = parseFloat(document.getElementById('hectares').value) || 0;
     const rate = getActiveRate();
@@ -1284,8 +1337,8 @@
     let paid = 0;
     if (status === 'paid') paid = total;
     else if (status === 'partial') paid = Math.min(total, parseFloat(document.getElementById('paidAmount').value) || 0);
-    const note = document.getElementById('recordNote').value.trim();
-    const phone = document.getElementById('custPhone').value.trim();
+    const note = sanitizeText(document.getElementById('recordNote').value, 300);
+    const phone = sanitizePhone(document.getElementById('custPhone').value);
     const crop = selectedCrop;
 
     if (!name || !date || hectares <= 0 || rate <= 0) {
@@ -1472,7 +1525,7 @@ ${tr('សូមអរគុណ!')}`
   }
 
   function addPhoneFor(name) {
-    const phone = (prompt(tr('បញ្ចូលលេខទូរស័ព្ទរបស់អតិថិជន៖'), '') || '').trim();
+    const phone = sanitizePhone(prompt(tr('បញ្ចូលលេខទូរស័ព្ទរបស់អតិថិជន៖'), '') || '');
     if (!phone) return;
     const now = Date.now();
     records = records.map(r => r.name === name ? { ...r, phone, updatedAt: now } : r);
@@ -1581,6 +1634,7 @@ ${tr('សូមអរគុណ!')}`
   }
 
   function exportBackup() {
+    if (!guardSensitive()) return;
     const filename = `malen-drone-backup-${getToday()}.json`;
     const contents = buildBackupContents();
     markBackupDone();
@@ -1608,6 +1662,7 @@ ${tr('សូមអរគុណ!')}`
   }
 
   function exportExcel() {
+    if (!guardSensitive()) return;
     if (!records.length) { showToast(tr('មិនទាន់មានទិន្នន័យសម្រាប់ចែករំលែកទេ')); return; }
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const head = ['ល.រ', 'ឈ្មោះ', 'ទូរស័ព្ទ', 'ប្រភេទ', 'ថ្ងៃទី', 'ហិកតា', 'តម្លៃ/ហិកតា (៛)', 'សរុប (៛)', 'បានបង់ (៛)', 'នៅជំពាក់ (៛)', 'កំណត់ចំណាំ'];
@@ -1629,6 +1684,7 @@ ${tr('សូមអរគុណ!')}`
   }
 
   function exportPDF() {
+    if (!guardSensitive()) return;
     if (!records.length) { showToast(tr('មិនទាន់មានទិន្នន័យសម្រាប់ចែករំលែកទេ')); return; }
     const list = sortedRecordsForExport();
     const n = v => Number(v || 0).toLocaleString('en-US');
@@ -1657,6 +1713,7 @@ ${tr('សូមអរគុណ!')}`
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   async function shareAllData() {
+    if (!guardSensitive()) return;
     if (!records.length) {
       showToast(tr('មិនទាន់មានទិន្នន័យសម្រាប់ចែករំលែកទេ'));
       return;
@@ -1694,7 +1751,14 @@ ${tr('សូមអរគុណ!')}`
       return false;
     }
     if (!confirm(tr('ការនាំចូលនឹងជំនួសទិន្នន័យបច្ចុប្បន្នទាំងអស់ តើបន្តមែនទេ?'))) return false;
-    records = list.map(record => ({ ...record, updatedAt: Date.now() }));
+    records = list.map(record => ({
+      ...record,
+      name: sanitizeText(record.name, 80),
+      phone: sanitizePhone(record.phone),
+      note: sanitizeText(record.note, 300),
+      crop: sanitizeText(record.crop, 40),
+      updatedAt: Date.now()
+    }));
     persist();
     const saved = !Array.isArray(data) && data.localStorage && typeof data.localStorage === 'object' ? data.localStorage : {};
     APP_STORAGE_KEYS.forEach(k => {
@@ -1708,6 +1772,7 @@ ${tr('សូមអរគុណ!')}`
 
   function importBackup(e) {
     const input = e.target;
+    if (!guardSensitive()) { input.value = ''; return; }
     const file = input.files[0];
     if (!file) return;
     const reader = new FileReader();
@@ -1726,6 +1791,7 @@ ${tr('សូមអរគុណ!')}`
 
   // Called by the Android shell when a backup file is shared to this app (e.g. from Telegram).
   window.importSharedBackup = function (text) {
+    if (!guardSensitive()) return;
     try {
       applyBackupData(JSON.parse(text));
     } catch {
@@ -1941,13 +2007,14 @@ ${tr('សូមអរគុណ!')}`
         closePin();
       } else {
         showToast(`❌ ${tr('PIN មិនត្រឹមត្រូវ')}`);
-        if (++pinFails >= 5) { pinFails = 0; pinBlockedUntil = Date.now() + 30000; }
+        if (++pinFails >= 5) { pinFails = 0; pinBlockedUntil = Date.now() + 30000; logSecurityEvent('pin_failed', '5 failed PIN attempts'); }
         renderPin(pinMode === 'unlock' ? 'បញ្ចូលលេខកូដ PIN' : 'បញ្ចូល PIN ដើម្បីបិទ');
       }
     }
   }
 
   function clearAllData() {
+    if (!guardSensitive()) return;
     if (!confirm(tr('តើអ្នកពិតជាចង់លុបទិន្នន័យទាំងអស់មែនទេ? សូម Backup ជាមុន!'))) return;
     records = [];
     persist();

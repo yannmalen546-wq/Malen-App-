@@ -10,8 +10,8 @@ android {
         applicationId "com.yannmalen546wq.malenapp"
         minSdk 24
         targetSdk 36
-        versionCode 8
-        versionName "1.9"
+        versionCode 9
+        versionName "2.0"
     }
 
     signingConfigs {
@@ -29,7 +29,9 @@ android {
         }
         release {
             signingConfig signingConfigs.malen
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
 }
