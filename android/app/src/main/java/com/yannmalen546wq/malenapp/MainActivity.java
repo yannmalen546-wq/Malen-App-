@@ -32,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 public final class MainActivity extends Activity {
     private static final int CREATE_BACKUP_REQUEST = 1;
     private static final int PICK_BACKUP_REQUEST = 2;
+    private static final int PICK_CONTACT_REQUEST = 3;
     private static final String APP_URL = "https://yannmalen546-wq.github.io/Malen-App-/";
     private static final String APP_HOST = "yannmalen546-wq.github.io";
 
@@ -250,12 +251,35 @@ public final class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == PICK_CONTACT_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                deliverContact(data.getData());
+            }
+            return;
+        }
         if (requestCode == CREATE_BACKUP_REQUEST) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 writeBackup(data.getData());
             } else {
                 pendingBackup = null;
             }
+        }
+    }
+
+    private void deliverContact(Uri uri) {
+        String[] columns = {
+                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
+        };
+        try (Cursor c = getContentResolver().query(uri, columns, null, null, null)) {
+            if (c != null && c.moveToFirst() && webView != null) {
+                String name = c.getString(0) == null ? "" : c.getString(0);
+                String number = c.getString(1) == null ? "" : c.getString(1);
+                webView.evaluateJavascript("window.onContactPicked && window.onContactPicked("
+                        + org.json.JSONObject.quote(name) + "," + org.json.JSONObject.quote(number) + ")", null);
+            }
+        } catch (SecurityException e) {
+            Toast.makeText(this, "មិនអាចអានលេខទូរស័ព្ទបានទេ", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -302,6 +326,19 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void saveBackup(String filename, String contents) {
             saveFile(filename, contents, "application/json");
+        }
+
+        @JavascriptInterface
+        public void pickContact() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_PICK,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+                try {
+                    startActivityForResult(intent, PICK_CONTACT_REQUEST);
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(MainActivity.this, "មិនអាចបើក Contacts បានទេ", Toast.LENGTH_LONG).show();
+                }
+            });
         }
 
         @JavascriptInterface

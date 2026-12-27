@@ -521,7 +521,10 @@
 
     <div class="form-group">
       <label>លេខទូរស័ព្ទ</label>
-      <input type="tel" id="custPhone" class="input" inputmode="tel" placeholder="ឧ. 012 345 678">
+      <div style="display:flex; gap:8px;">
+        <input type="tel" id="custPhone" class="input" inputmode="tel" placeholder="ឧ. 012 345 678" style="flex:1; min-width:0;">
+        <button type="button" class="btn btn-outline" onclick="pickContact()" style="flex:none; padding:0 14px;" aria-label="Contacts">📇</button>
+      </div>
     </div>
 
     <div class="form-group">
@@ -764,6 +767,7 @@
     '📂 នាំចូលទិន្នន័យ (Import JSON)': '📂 Import data (JSON)',
     'ទាញយកបញ្ជី Excel (CSV)': 'Export list (Excel CSV)',
     'ទាញយកបញ្ជី PDF': 'Export list (PDF)',
+    'ឧបករណ៍នេះមិនគាំទ្រការជ្រើសពី Contacts ទេ': 'This device does not support picking from Contacts',
     '📤 ចែករំលែកទិន្នន័យទាំងអស់': '📤 Share all data',
     '🗑️ លុបទិន្នន័យទាំងអស់': '🗑️ Delete all data',
     'មិនទាន់មានទិន្នន័យកត់ត្រាទេ។ ចុចប៊ូតុង "➕ កត់ត្រាបាញ់ថ្នាំថ្មី" ខាងក្រោម។': 'No records yet. Tap “➕ Add spray record” below.',
@@ -1437,6 +1441,29 @@ ${tr('សូមអរគុណ!')}`
   function customerPhone(name) {
     const withPhone = records.filter(r => r.name === name && r.phone).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0));
     return withPhone.length ? withPhone[0].phone : '';
+  }
+
+  // Fill phone (and name when empty) from the phone's Contacts.
+  window.onContactPicked = function (name, phone) {
+    const phoneEl = document.getElementById('custPhone');
+    const nameEl = document.getElementById('custName');
+    if (phone) phoneEl.value = String(phone).trim();
+    if (name && !nameEl.value.trim()) nameEl.value = name;
+  };
+
+  async function pickContact() {
+    if (window.AndroidBackup && window.AndroidBackup.pickContact) {
+      window.AndroidBackup.pickContact();
+      return;
+    }
+    if (navigator.contacts && navigator.contacts.select) {
+      try {
+        const [c] = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+        if (c) window.onContactPicked((c.name || [])[0] || '', (c.tel || [])[0] || '');
+      } catch { /* cancelled */ }
+      return;
+    }
+    showToast(tr('ឧបករណ៍នេះមិនគាំទ្រការជ្រើសពី Contacts ទេ'));
   }
 
   function prefillPhone() {
