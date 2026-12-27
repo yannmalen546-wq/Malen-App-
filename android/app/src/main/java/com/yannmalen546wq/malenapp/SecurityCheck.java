@@ -23,8 +23,8 @@ final class SecurityCheck {
         boolean emulator = isEmulator();
         boolean debuggable = (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         boolean tampered = !signatureMatches(context);
-        return "{\\"rooted\\":" + rooted + ",\\"emulator\\":" + emulator
-                + ",\\"debuggable\\":" + debuggable + ",\\"tampered\\":" + tampered + "}";
+        return "{\"rooted\":" + rooted + ",\"emulator\":" + emulator
+                + ",\"debuggable\":" + debuggable + ",\"tampered\":" + tampered + "}";
     }
 
     private static boolean isRooted() {
