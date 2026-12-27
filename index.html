@@ -1708,7 +1708,8 @@ ${tr('សូមអរគុណ!')}`
 
   // ----- Views / navigation -----
   let currentView = 'home';
-  function switchView(view) {
+  function switchView(view, fromPop) {
+    if (!fromPop && view !== currentView) history.pushState({ view }, '');
     currentView = view;
     document.body.dataset.view = view;
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
@@ -1718,6 +1719,35 @@ ${tr('សូមអរគុណ!')}`
     switchTab(view === 'home' ? 'customers' : 'records');
     window.scrollTo(0, 0);
   }
+
+  // Phone back button: close the open dialog first, otherwise step back through the screens.
+  history.replaceState({ view: 'home' }, '');
+  let skipPops = 0;
+  const openModals = new Set();
+  const modalObserver = new MutationObserver(() => {
+    document.querySelectorAll('.modal-backdrop').forEach(m => {
+      const isOpen = m.classList.contains('open');
+      if (isOpen && !openModals.has(m.id)) {
+        openModals.add(m.id);
+        history.pushState({ modal: m.id }, '');
+      } else if (!isOpen && openModals.has(m.id)) {
+        openModals.delete(m.id);
+        if (history.state && history.state.modal === m.id) { skipPops++; history.back(); }
+      }
+    });
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(m => modalObserver.observe(m, { attributes: true, attributeFilter: ['class'] }));
+  window.addEventListener('popstate', e => {
+    if (skipPops > 0) { skipPops--; return; }
+    const openId = [...openModals].pop();
+    if (openId) {
+      openModals.delete(openId);
+      document.getElementById(openId).classList.remove('open');
+      return;
+    }
+    const st = e.state || {};
+    if (st.view && st.view !== currentView) switchView(st.view, true);
+  });
 
   // ----- Settings -----
   function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
