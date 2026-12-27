@@ -767,6 +767,7 @@
     '📂 នាំចូលទិន្នន័យ (Import JSON)': '📂 Import data (JSON)',
     'ទាញយកបញ្ជី Excel (CSV)': 'Export list (Excel CSV)',
     'ទាញយកបញ្ជី PDF': 'Export list (PDF)',
+    'ជ្រើសថ្ងៃដែលចង់កែប្រែ': 'Choose the day to edit',
     'ឧបករណ៍នេះមិនមានសុវត្ថិភាព សកម្មភាពនេះត្រូវបានរារាំង': 'This device is not secure; this action is blocked',
     'ឧបករណ៍នេះមិនគាំទ្រការជ្រើសពី Contacts ទេ': 'This device does not support picking from Contacts',
     '📤 ចែករំលែកទិន្នន័យទាំងអស់': '📤 Share all data',
@@ -1083,6 +1084,7 @@
               ${r.note ? `<div class="note-line">📝 ${escapeHtml(r.note)}</div>` : ''}
               ${recordDebt > 0 ? `<div class="cust-meta text-danger">${tr('📌 ថ្ងៃជំពាក់៖ ')}${escapeHtml(r.date || '')} • ${fmtMoney(recordDebt)}</div>` : ''}
               ${paymentDetails}${unknownPayment}
+              <button class="btn btn-outline btn-sm" style="margin-top:6px;" onclick="editRecord(${r.id})">${tr('✏️ កែប្រែ')}</button>
             </div>
           `;
         }).join('');
@@ -1093,6 +1095,7 @@
               <button type="button" class="cust-name customer-name-toggle" data-customer-name="${escapeHtml(c.name)}" aria-expanded="${detailsExpanded}" onclick="toggleCustomerDetails(this)">
                 <span class="seq-no">${idx + 1}.</span> ${escapeHtml(c.name)} <span aria-hidden="true">${detailsExpanded ? '▾' : '▸'}</span>
               </button>
+              <button type="button" class="btn btn-outline btn-sm btn-icon-sm" style="margin-left:6px;" onclick="editCustomer('${safeName}')" aria-label="Edit">✏️</button>
                 <div class="cust-meta">${c.count}${tr(' ដង • ')}${tr('ថ្ងៃចុងក្រោយ៖')}${c.lastDate}</div>
                 ${(() => { const crops = [...new Set(c.records.map(r => r.crop).filter(Boolean))]; return crops.length ? `<div class="cust-meta">${crops.map(x => `<span class="crop-tag">${escapeHtml(x)}</span>`).join('')}</div>` : ''; })()}
                 ${(() => { const n = c.records.filter(r => r.note).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0))[0]; return n ? `<div class="note-line">📝 ${escapeHtml(n.note)}</div>` : ''; })()}
@@ -1389,6 +1392,15 @@
     closeModal('sprayModal');
     renderAll();
     playRecordSound();
+  }
+
+  // One record: edit it directly. Several: open the day-by-day list where each day has its own edit button.
+  function editCustomer(name) {
+    const mine = records.filter(r => r.name === name);
+    if (mine.length === 1) { editRecord(mine[0].id); return; }
+    expandedCustomerName = name;
+    renderAll();
+    showToast(tr('ជ្រើសថ្ងៃដែលចង់កែប្រែ'));
   }
 
   function editRecord(id) {
