@@ -276,6 +276,16 @@
     }
 
     /* Settings screen */
+    .acct-card { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 16px; margin: 10px 0 6px; }
+    .acct-top { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+    .avatar { width: 64px; height: 64px; border-radius: 50%; background: #0284c7; color: #fff; font-size: 1.8rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .acct-info { flex: 1; min-width: 0; }
+    .acct-name { font-weight: 700; font-size: 1.05rem; line-height: 1.6; }
+    .acct-mail { font-size: 0.82rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+    .sync-chip { display: inline-block; margin-top: 4px; background: var(--primary-light); color: var(--primary-dark); border-radius: 999px; padding: 3px 10px; font-size: 0.75rem; font-weight: 600; }
+    .acct-arrow { width: 38px; height: 38px; border-radius: 50%; background: #f1f5f9; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+    .acct-foot { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.85rem; font-weight: 600; color: var(--primary-dark); cursor: pointer; }
     .set-group { background: var(--card); border: 1px solid var(--border); border-radius: 20px; margin-bottom: 14px; overflow: hidden; }
     .set-title { font-size: 0.78rem; font-weight: 700; color: var(--muted); margin: 14px 6px 8px; line-height: 1.7; }
     .set-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); min-height: 56px; }
@@ -443,6 +453,19 @@
 <div class="container" id="settingsView">
   <h2 style="font-size:1.1rem; margin:16px 4px 4px; line-height:1.7;">ការកំណត់</h2>
 
+  <div class="acct-card">
+    <div class="acct-top" onclick="openAccount()">
+      <div class="avatar" id="acctAvatar">👤</div>
+      <div class="acct-info">
+        <div class="acct-name" id="acctName"></div>
+        <div class="acct-mail" id="acctMail"></div>
+        <span class="sync-chip" id="acctChip"></span>
+      </div>
+      <div class="acct-arrow">›</div>
+    </div>
+    <div class="acct-foot" onclick="openAccount()"><span>👤 ព័ត៌មានផ្ទាល់ខ្លួន</span><span>មើលលម្អិត</span></div>
+  </div>
+
   <div class="set-title">ទូទៅ</div>
   <div class="set-group">
     <div class="set-row">
@@ -528,6 +551,49 @@
 </div>
 
 <!-- Spray Entry Modal -->
+<div class="modal-backdrop" id="accountModal">
+  <div class="modal">
+    <div class="modal-head"><h2>មជ្ឈមណ្ឌលគណនី</h2><button class="close-btn" onclick="closeModal('accountModal')">✕</button></div>
+    <div style="text-align:center; margin-bottom:10px;">
+      <div class="avatar" id="acctAvatar2" style="margin:0 auto 8px;">👤</div>
+      <div class="acct-name" id="acctName2"></div>
+      <div class="acct-mail" id="acctMail2"></div>
+      <span class="sync-chip" id="acctChip2"></span>
+    </div>
+    <div class="set-title">ព័ត៌មានផ្ទាល់ខ្លួន</div>
+    <div class="set-group">
+      <div class="set-row tap" onclick="openProfileEdit()"><div class="set-ico" style="background:#d1fae5;">🪪</div><div class="set-label">កែសម្រួលព័ត៌មានផ្ទាល់ខ្លួន<span class="set-sub">កែសម្រួលឈ្មោះ រូបភាព លេខទូរស័ព្ទ និងរបាយការណ៍</span></div><span class="set-arrow">›</span></div>
+    </div>
+    <div class="set-title">គ្រប់គ្រង Cloud Sync</div>
+    <div class="set-group">
+      <div class="set-row"><div class="set-ico" style="background:#d1fae5;">🔄</div><div class="set-label">ធ្វើសមកាលកម្ម Google Cloud ស្វ័យប្រវត្តិ<span class="set-sub">រក្សាទុកការផ្លាស់ប្តូរទៅ Cloud ដោយស្វ័យប្រវត្តិ</span></div>
+        <label class="switch"><input type="checkbox" id="setAutoBackup2" onchange="updateSetting('autoBackup', this.checked); if(this.checked) autoBackupNow();"><span></span></label></div>
+      <div class="set-row tap" onclick="driveSync()"><div class="set-ico" style="background:#d1fae5;">☁️</div><div class="set-label">បម្រុងទុកទៅ Cloud ឥឡូវនេះ<span class="set-sub" id="acctSyncInfo"></span></div><span class="set-arrow">›</span></div>
+      <div class="set-row tap" onclick="driveRestore()"><div class="set-ico" style="background:#dbeafe;">⬇️</div><div class="set-label">ទាញយកទិន្នន័យពី Cloud<span class="set-sub">ទាញទិន្នន័យ និងព័ត៌មានផ្ទាល់ខ្លួនពី Cloud មកវិញ</span></div><span class="set-arrow">›</span></div>
+    </div>
+    <div class="set-title">ការគ្រប់គ្រងគណនី</div>
+    <div class="set-group">
+      <div class="set-row tap" onclick="accountSignInOut()"><div class="set-ico" style="background:#e5e7eb;">🚪</div><div class="set-label" id="acctSignLabel">ចាកចេញពីគណនី Google<span class="set-sub">ទិន្នន័យលើទូរស័ព្ទ និង Cloud នៅតែរក្សាទុកដដែល</span></div><span class="set-arrow">›</span></div>
+      <div class="set-row tap" onclick="deleteCloudAccount()"><div class="set-ico" style="background:#fee2e2;">🗑️</div><div class="set-label" style="color:var(--danger,#dc2626);">លុបគណនី និងទិន្នន័យ Cloud<span class="set-sub">លុបទិន្នន័យទាំងអស់លើ Cloud ជាអចិន្ត្រៃយ៍ (ទិន្នន័យលើទូរស័ព្ទនៅដដែល)</span></div><span class="set-arrow">›</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="profileModal">
+  <div class="modal">
+    <div class="modal-head"><h2>កែសម្រួលព័ត៌មានផ្ទាល់ខ្លួន</h2><button class="close-btn" onclick="closeModal('profileModal')">✕</button></div>
+    <div style="text-align:center; margin-bottom:12px;">
+      <div class="avatar" id="profAvatar" style="margin:0 auto 8px;">👤</div>
+      <label class="chip" style="cursor:pointer;">📷 ប្តូររូបភាព<input type="file" accept="image/*" style="display:none;" onchange="pickProfilePhoto(event)"></label>
+      <button class="chip" type="button" onclick="removeProfilePhoto()">លុបរូបភាព</button>
+    </div>
+    <div class="form-group"><label>ឈ្មោះ</label><input type="text" id="profName" maxlength="60"></div>
+    <div class="form-group"><label>លេខទូរស័ព្ទ</label><input type="tel" id="profPhone" maxlength="20"></div>
+    <div class="form-group"><label>ឈ្មោះលើរបាយការណ៍ (បង្ហាញលើ PDF)</label><input type="text" id="profReport" maxlength="80"></div>
+    <button class="btn-primary" style="width:100%;" onclick="saveProfile()">រក្សាទុក</button>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="sprayModal">
   <div class="modal">
     <div class="modal-head">
@@ -740,6 +806,41 @@
   let currentDebtBalance = 0;
   let expandedCustomerName = '';
   const translations = {
+    "មិនទាន់ចូល Google": "Not signed in",
+    "បើក": "On",
+    "បិទ": "Off",
+    "ភ្ញៀវ": "Guest",
+    "ចុចដើម្បីចូលជាមួយ Google": "Tap to sign in with Google",
+    "កំណត់ត្រា": "records",
+    "ចាកចេញពីគណនី Google": "Sign out of Google",
+    "ចូលជាមួយ Google": "Sign in with Google",
+    "បានចូលគណនី Google": "Signed in to Google",
+    "ចាកចេញពីគណនី Google? ទិន្នន័យលើទូរស័ព្ទ និង Cloud នៅតែរក្សាទុកដដែល។": "Sign out of Google? Data on the phone and in the cloud stays.",
+    "បានចាកចេញ": "Signed out",
+    "លុបទិន្នន័យ Cloud ជាអចិន្ត្រៃយ៍? ទិន្នន័យលើទូរស័ព្ទនៅតែមាន។": "Permanently delete cloud data? Data on the phone stays.",
+    "បញ្ជាក់ម្តងទៀត៖ តើពិតជាចង់លុបគណនី និងទិន្នន័យ Cloud មែនទេ?": "Confirm again: really delete the account and cloud data?",
+    "បានលុបទិន្នន័យ Cloud": "Cloud data deleted",
+    "បានរក្សាទុក": "Saved",
+    "ព័ត៌មានផ្ទាល់ខ្លួន": "Personal info",
+    "មើលលម្អិត": "View details",
+    "មជ្ឈមណ្ឌលគណនី": "Account Center",
+    "កែសម្រួលព័ត៌មានផ្ទាល់ខ្លួន": "Edit personal info",
+    "កែសម្រួលឈ្មោះ រូបភាព លេខទូរស័ព្ទ និងរបាយការណ៍": "Edit name, photo, phone and report",
+    "គ្រប់គ្រង Cloud Sync": "Manage Cloud Sync",
+    "ធ្វើសមកាលកម្ម Google Cloud ស្វ័យប្រវត្តិ": "Auto-sync to Google Cloud",
+    "រក្សាទុកការផ្លាស់ប្តូរទៅ Cloud ដោយស្វ័យប្រវត្តិ": "Save changes to the cloud automatically",
+    "បម្រុងទុកទៅ Cloud ឥឡូវនេះ": "Back up to cloud now",
+    "ទាញយកទិន្នន័យពី Cloud": "Download data from cloud",
+    "ទាញទិន្នន័យ និងព័ត៌មានផ្ទាល់ខ្លួនពី Cloud មកវិញ": "Restore data and profile from the cloud",
+    "ការគ្រប់គ្រងគណនី": "Account management",
+    "ទិន្នន័យលើទូរស័ព្ទ និង Cloud នៅតែរក្សាទុកដដែល": "Data on the phone and cloud is kept",
+    "លុបគណនី និងទិន្នន័យ Cloud": "Delete account & cloud data",
+    "លុបទិន្នន័យទាំងអស់លើ Cloud ជាអចិន្ត្រៃយ៍ (ទិន្នន័យលើទូរស័ព្ទនៅដដែល)": "Permanently delete all cloud data (phone data stays)",
+    "ប្តូររូបភាព": "Change photo",
+    "លុបរូបភាព": "Remove photo",
+    "ឈ្មោះ": "Name",
+    "ឈ្មោះលើរបាយការណ៍ (បង្ហាញលើ PDF)": "Report name (shown on PDF)",
+    "រក្សាទុក": "Save",
     '🔄 Sync រួចរាល់ មានទិន្នន័យថ្មីពីឧបករណ៍ផ្សេង': '🔄 Synced — new data from another device',
     '🔄 Sync រួចរាល់': '🔄 Synced',
     'Sync បញ្ចូលគ្នាជាមួយឧបករណ៍ផ្សេង (Google Drive)': 'Sync & merge with other devices (Google Drive)',
@@ -1726,7 +1827,8 @@ ${tr('សូមអរគុណ!')}`
   const LAST_BACKUP_KEY = 'malen_app_last_backup_v1';
 
   // Every localStorage key this app uses; the last-backup time is not restored on import.
-  const APP_STORAGE_KEYS = [STORAGE_KEY, LANGUAGE_KEY, SETTINGS_KEY, PIN_KEY, LAST_BACKUP_KEY];
+  const PROFILE_KEY = 'malen_app_profile_v1';
+  const APP_STORAGE_KEYS = [PROFILE_KEY, STORAGE_KEY, LANGUAGE_KEY, SETTINGS_KEY, PIN_KEY, LAST_BACKUP_KEY];
 
   function collectAppStorage() {
     const out = {};
@@ -1845,7 +1947,7 @@ ${tr('សូមអរគុណ!')}`
       body{font-family:'Noto Sans Khmer','Khmer OS',sans-serif;font-size:11px;padding:12px}
       h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:8px}
       th,td{border:1px solid #999;padding:4px;text-align:left}th{background:#e5e7eb}
-    </style></head><body><h2>Malen App - ការកត់ត្រាការងារដ្រូន</h2>
+    </style></head><body><h2>Malen App - ការកត់ត្រាការងារដ្រូន</h2>${(() => { const pr = getProfile(); const t = [pr.reportName || pr.name, pr.phone].filter(Boolean).map(escapeHtml).join(' | '); return t ? `<div>${t}</div>` : ''; })()}
     <div>កាលបរិច្ឆេទ: ${getToday()} | សរុប: ${n(totalAll)}៛ | បានបង់: ${n(paidAll)}៛ | នៅជំពាក់: ${n(Math.max(0, totalAll - paidAll))}៛</div>
     <table><tr><th>ល.រ</th><th>ឈ្មោះ</th><th>ទូរស័ព្ទ</th><th>ប្រភេទ</th><th>ថ្ងៃទី</th><th>ហិកតា</th><th>សរុប (៛)</th><th>បានបង់ (៛)</th><th>ជំពាក់ (៛)</th></tr>${rows}</table></body></html>`;
     if (window.AndroidBackup && window.AndroidBackup.printReport) {
@@ -2025,6 +2127,7 @@ ${tr('សូមអរគុណ!')}`
     set('setHide', el => el.checked = !!settings.hideAmounts);
     set('setAutoBackup', el => el.checked = !!settings.autoBackup);
     updateNetBadge();
+    renderAccount();
     set('setPin', el => el.checked = !!localStorage.getItem(PIN_KEY));
     set('setUsdRate', el => el.value = settings.usdRate);
     set('usdRateRow', el => el.style.display = settings.currency === 'USD' ? 'flex' : 'none');
@@ -2179,11 +2282,142 @@ ${tr('សូមអរគុណ!')}`
     token ? resolve(token) : reject(new Error(error || 'auth'));
   };
 
+  const getProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const setProfile = p => { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); renderAccount(); };
+
+  async function loadGoogleProfile(token) {
+    try {
+      const res = await fetch(`${DRIVE_API}/drive/v3/about?fields=user(displayName,emailAddress)`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) return;
+      const u = (await res.json()).user || {};
+      const p = getProfile();
+      p.email = u.emailAddress || p.email;
+      if (!p.name) p.name = u.displayName || '';
+      p.signedIn = true;
+      setProfile(p);
+    } catch (e) { /* offline */ }
+  }
+
+  function avatarHtml(p) {
+    if (p.photo) return `<img src="${p.photo}" alt="">`;
+    const ch = (p.name || p.email || '').trim().charAt(0);
+    return ch ? escapeHtml(ch.toUpperCase()) : '👤';
+  }
+
+  function renderAccount() {
+    const p = getProfile();
+    const last = Number(localStorage.getItem(LAST_BACKUP_KEY)) || 0;
+    const on = p.signedIn && settings.autoBackup;
+    const chip = !p.signedIn ? '☁️ ' + tr('មិនទាន់ចូល Google')
+      : on ? '☁️ Cloud Sync • ' + tr('បើក')
+      : '☁️ Cloud Sync • ' + tr('បិទ');
+    const name = p.name || (p.signedIn ? '' : tr('ភ្ញៀវ'));
+    const mail = p.email || tr('ចុចដើម្បីចូលជាមួយ Google');
+    [['', ''], ['2', '2']].forEach(([sfx]) => {
+      const set = (id, html, isHtml) => { const el = document.getElementById(id + sfx); if (el) el[isHtml ? 'innerHTML' : 'textContent'] = html; };
+      set('acctAvatar', avatarHtml(p), true);
+      set('acctName', name);
+      set('acctMail', mail);
+      set('acctChip', chip);
+    });
+    const info = document.getElementById('acctSyncInfo');
+    if (info) info.textContent = `${records.length} ${tr('កំណត់ត្រា')}` + (last ? ` • ${new Date(last).toLocaleString()}` : '');
+    const a2 = document.getElementById('setAutoBackup2'); if (a2) a2.checked = !!settings.autoBackup;
+    const lbl = document.getElementById('acctSignLabel');
+    if (lbl) lbl.firstChild.textContent = p.signedIn ? tr('ចាកចេញពីគណនី Google') : tr('ចូលជាមួយ Google');
+  }
+
+  function openAccount() { renderAccount(); document.getElementById('accountModal').classList.add('open'); }
+
+  function openProfileEdit() {
+    const p = getProfile();
+    document.getElementById('profName').value = p.name || '';
+    document.getElementById('profPhone').value = p.phone || '';
+    document.getElementById('profReport').value = p.reportName || '';
+    document.getElementById('profAvatar').innerHTML = avatarHtml(p);
+    window._profPhoto = p.photo || '';
+    document.getElementById('profileModal').classList.add('open');
+  }
+
+  function pickProfilePhoto(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const size = 256, c = document.createElement('canvas');
+      c.width = c.height = size;
+      const m = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      window._profPhoto = c.toDataURL('image/jpeg', 0.8);
+      document.getElementById('profAvatar').innerHTML = `<img src="${window._profPhoto}" alt="">`;
+    };
+    img.src = url;
+  }
+
+  function removeProfilePhoto() {
+    window._profPhoto = '';
+    document.getElementById('profAvatar').textContent = (document.getElementById('profName').value.trim().charAt(0) || '👤').toUpperCase();
+  }
+
+  function saveProfile() {
+    const p = getProfile();
+    p.name = sanitizeText(document.getElementById('profName').value, 60);
+    p.phone = sanitizePhone(document.getElementById('profPhone').value);
+    p.reportName = sanitizeText(document.getElementById('profReport').value, 80);
+    p.photo = window._profPhoto || '';
+    setProfile(p);
+    closeModal('profileModal');
+    showToast(`✅ ${tr('បានរក្សាទុក')}`);
+    scheduleAutoBackup();
+  }
+
+  async function accountSignInOut() {
+    const p = getProfile();
+    if (!p.signedIn) {
+      const token = await driveToken();
+      if (token) { await loadGoogleProfile(token); showToast(`✅ ${tr('បានចូលគណនី Google')}`); }
+      return;
+    }
+    if (!confirm(tr('ចាកចេញពីគណនី Google? ទិន្នន័យលើទូរស័ព្ទ និង Cloud នៅតែរក្សាទុកដដែល។'))) return;
+    const t = cachedDrive.token;
+    cachedDrive = { token: null, exp: 0 };
+    if (t && window.google && google.accounts && google.accounts.oauth2) { try { google.accounts.oauth2.revoke(t); } catch (e) {} }
+    p.signedIn = false; p.email = '';
+    setProfile(p);
+    updateSetting('autoBackup', false);
+    showToast(tr('បានចាកចេញ'));
+  }
+
+  async function deleteCloudAccount() {
+    if (!confirm(tr('លុបទិន្នន័យ Cloud ជាអចិន្ត្រៃយ៍? ទិន្នន័យលើទូរស័ព្ទនៅតែមាន។'))) return;
+    if (!confirm(tr('បញ្ជាក់ម្តងទៀត៖ តើពិតជាចង់លុបគណនី និងទិន្នន័យ Cloud មែនទេ?'))) return;
+    const token = await driveToken();
+    if (!token) return;
+    try {
+      const id = await driveFindBackup(token);
+      if (id) {
+        const res = await fetch(`${DRIVE_API}/drive/v3/files/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok && res.status !== 404) throw new Error(`drive ${res.status}`);
+      }
+      localStorage.removeItem(LAST_BACKUP_KEY);
+      cachedDrive = { token: null, exp: 0 };
+      if (window.google && google.accounts && google.accounts.oauth2) { try { google.accounts.oauth2.revoke(token); } catch (e) {} }
+      localStorage.removeItem(PROFILE_KEY);
+      updateSetting('autoBackup', false);
+      updateBackupStatus();
+      renderAccount();
+      showToast(`🗑️ ${tr('បានលុបទិន្នន័យ Cloud')}`);
+    } catch (e) { showToast(`❌ ${e.message}`); }
+  }
+
   let cachedDrive = { token: null, exp: 0 };
   function getDriveToken(silent) {
     if (cachedDrive.token && Date.now() < cachedDrive.exp) return Promise.resolve(cachedDrive.token);
     return new Promise((resolve0, reject) => {
-      const resolve = t => { cachedDrive = { token: t, exp: Date.now() + 50 * 60 * 1000 }; resolve0(t); };
+      const resolve = t => { cachedDrive = { token: t, exp: Date.now() + 50 * 60 * 1000 }; loadGoogleProfile(t); resolve0(t); };
       if (window.AndroidBackup && AndroidBackup.requestDriveToken) {
         pendingDriveToken = { resolve, reject };
         AndroidBackup.requestDriveToken();
