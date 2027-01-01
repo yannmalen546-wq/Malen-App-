@@ -310,6 +310,14 @@
     body[data-view="settings"] .main-view, body:not([data-view="settings"]) #settingsView { display: none; }
     body:not([data-view="home"]) .app-cover, body:not([data-view="home"]) .nav-tabs { display: none; }
     body[data-view="history"] .summary-grid { display: none; }
+    .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+    .rep-col { padding: 10px; }
+    .rep-title { font-weight: 800; font-size: 0.82rem; }
+    .rep-sum { font-weight: 800; font-size: 1rem; margin: 4px 0 8px; }
+    .rep-row { display: flex; justify-content: space-between; gap: 6px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 0.78rem; }
+    .rep-row span { display: flex; flex-direction: column; min-width: 0; word-break: break-word; }
+    .rep-row small { color: var(--muted); font-size: 0.68rem; }
+    @media (max-width: 340px) { .report-grid { grid-template-columns: 1fr; } }
 
     /* Dark mode */
     body.dark {
@@ -349,7 +357,7 @@
   <div class="header-top">
     <div class="brand">
       <h1>Malen App - ការកត់ត្រាការងារដ្រូន</h1>
-      <p>គណនាហិកតា 40,000៛ & 35,000៛ (Offline Auto-Save)</p>
+      <p>ស្វាគមន៍មកកាន់ Malen App (Malen App ជាកម្មវិធីសម្រាប់កត់ត្រាការងារដ្រូនប្រចាំថ្ងៃដើម្បីភាពងាយស្រួលនឹងឆាប់រហ័ស)</p>
     </div>
     <div style="display:flex; gap:7px;">
       <button class="lang-btn" id="languageToggle" onclick="toggleLanguage()" aria-label="Switch language">EN</button>
@@ -371,6 +379,7 @@
   <!-- Filter Period -->
   <div class="filter-row">
     <button class="filter-btn active" data-period="day" onclick="setPeriod('day')">ប្រចាំថ្ងៃ</button>
+    <button class="filter-btn" data-period="week" onclick="setPeriod('week')">ប្រចាំសប្តាហ៍</button>
     <button class="filter-btn" data-period="month" onclick="setPeriod('month')">ប្រចាំខែ</button>
     <button class="filter-btn" data-period="all" onclick="setPeriod('all')">សរុបទាំងអស់</button>
   </div>
@@ -381,6 +390,8 @@
     <input type="month" id="filterMonth" class="input" style="max-width: 155px; display:none;" onchange="renderAll()">
     <input type="text" id="searchInput" class="input" autocomplete="off" placeholder="🔍 ស្វែងរកឈ្មោះអតិថិជន..." oninput="renderAll()">
   </div>
+
+  <div class="cust-meta" id="weekRange" style="display:none; margin:-4px 2px 8px;"></div>
 
   <!-- Summary Dashboard -->
   <div class="summary-grid">
@@ -418,7 +429,7 @@
   <button class="nav-item active" data-nav="home" onclick="switchView('home')"><span class="nav-ico">🏠</span><span class="nav-label">ទំព័រដើម</span></button>
   <button class="nav-item" data-nav="history" onclick="switchView('history')"><span class="nav-ico">🕘</span><span class="nav-label">ប្រវត្តិ</span></button>
   <div class="nav-fab-wrap"><button class="nav-fab" onclick="openSprayModal()" aria-label="កត់ត្រាបាញ់ថ្នាំថ្មី">+</button></div>
-  <button class="nav-item" data-nav="report" onclick="switchView('report')"><span class="nav-ico">📊</span><span class="nav-label">របាយការណ៍</span></button>
+  <button class="nav-item" data-nav="report" onclick="switchView('report')"><span class="nav-ico">📊</span><span class="nav-label">ត្រួតពិនិត្រ</span></button>
   <button class="nav-item" data-nav="settings" onclick="switchView('settings')"><span class="nav-ico">⚙️</span><span class="nav-label">ការកំណត់</span></button>
 </nav>
 
@@ -624,9 +635,10 @@
 
     <div class="form-group">
       <label>ចំនួនប្រាក់សង (រៀល)</label>
-      <input type="number" id="quickPayAmount" class="input" min="100" style="font-weight:700; font-size:1.05rem;">
+      <input type="text" id="quickPayAmount" class="input" inputmode="numeric" autocomplete="off" oninput="formatPayInput(this)" placeholder="0៛" style="font-weight:700; font-size:1.05rem;">
       <div class="chip-row">
         <button type="button" class="chip" onclick="setQuickPay('all')">សងទាំងអស់</button>
+        <button type="button" class="chip" onclick="setQuickPay(20000)">20,000៛</button>
         <button type="button" class="chip" onclick="setQuickPay(50000)">50,000៛</button>
         <button type="button" class="chip" onclick="setQuickPay(100000)">100,000៛</button>
         <button type="button" class="chip" onclick="setQuickPay(200000)">200,000៛</button>
@@ -718,7 +730,7 @@
   let expandedCustomerName = '';
   const translations = {
     'Malen App - ការកត់ត្រាការងារដ្រូន': 'Malen App - Drone Work Records',
-    'គណនាហិកតា 40,000៛ & 35,000៛ (Offline Auto-Save)': 'Hectare rates 40,000៛ & 35,000៛ (Offline Auto-Save)',
+    'ស្វាគមន៍មកកាន់ Malen App (Malen App ជាកម្មវិធីសម្រាប់កត់ត្រាការងារដ្រូនប្រចាំថ្ងៃដើម្បីភាពងាយស្រួលនឹងឆាប់រហ័ស)': 'Welcome to Malen App (a simple, fast app for recording daily drone spraying work)',
     'រូបគម្រប ម៉ាឡែន - ដ្រូនបាញ់ថ្នាំ': 'Malen drone spraying cover',
     'ការកំណត់ & Backup': 'Settings & Backup',
     '✅ បានរក្សាទុកស្វ័យប្រវត្តិក្នុងទូរស័ព្ទ': '✅ Saved automatically on this phone',
@@ -767,6 +779,10 @@
     '📂 នាំចូលទិន្នន័យ (Import JSON)': '📂 Import data (JSON)',
     'ទាញយកបញ្ជី Excel (CSV)': 'Export list (Excel CSV)',
     'ទាញយកបញ្ជី PDF': 'Export list (PDF)',
+    'ប្រចាំសប្តាហ៍': 'Weekly',
+    '📌 ប្រាក់ជំពាក់ដែលនៅសល់': '📌 Outstanding debt',
+    '✅ ប្រាក់ទទួលបាន': '✅ Money received',
+    'មិនមានទិន្នន័យ': 'No data',
     'ជ្រើសថ្ងៃដែលចង់កែប្រែ': 'Choose the day to edit',
     'ឧបករណ៍នេះមិនមានសុវត្ថិភាព សកម្មភាពនេះត្រូវបានរារាំង': 'This device is not secure; this action is blocked',
     'ឧបករណ៍នេះមិនគាំទ្រការជ្រើសពី Contacts ទេ': 'This device does not support picking from Contacts',
@@ -830,6 +846,7 @@
     'ទំព័រដើម': 'Home',
     'ប្រវត្តិ': 'History',
     'របាយការណ៍': 'Report',
+    'ត្រួតពិនិត្រ': 'Review',
     '📤 ចែករំលែកវិក្កយបត្រ': '📤 Share receipt',
     '📱 ចែករំលែក (កម្មវិធីផ្សេងៗ)': '📱 Share (other apps)',
     '📋 ចម្លងអត្ថបទ': '📋 Copy text',
@@ -924,6 +941,20 @@
     }
     return v.toLocaleString('en-US') + ' ៛';
   }
+  const KM_MONTHS = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'];
+  const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const toKhmerDigits = v => String(v).replace(/\d/g, d => '០១២៣៤៥៦៧៨៩'[d]);
+
+  // ISO yyyy-mm-dd -> Khmer words/numerals, or "27 Dec 2026" in English.
+  function fmtDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    if (!m) return iso || '';
+    const [y, mo, d] = [m[1], Number(m[2]) - 1, Number(m[3])];
+    return language === 'en'
+      ? `${d} ${EN_MONTHS[mo]} ${y}`
+      : `ថ្ងៃទី${toKhmerDigits(d)} ខែ${KM_MONTHS[mo]} ឆ្នាំ${toKhmerDigits(y)}`;
+  }
+
   function fmtHa(n) {
     return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }) +
       (language === 'en' ? ' ha' : ' ហិកតា');
@@ -990,7 +1021,7 @@
   function setPeriod(p) {
     currentPeriod = p;
     document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.period === p));
-    document.getElementById('filterDate').style.display = p === 'day' ? 'block' : 'none';
+    document.getElementById('filterDate').style.display = (p === 'day' || p === 'week') ? 'block' : 'none';
     document.getElementById('filterMonth').style.display = p === 'month' ? 'block' : 'none';
     renderAll();
   }
@@ -1008,13 +1039,29 @@
     renderAll();
   }
 
+  // Week runs Monday to Sunday around the picked date.
+  function weekRange() {
+    const d = new Date((document.getElementById('filterDate').value || getToday()) + 'T00:00:00');
+    const diff = (d.getDay() + 6) % 7;
+    const start = new Date(d); start.setDate(d.getDate() - diff);
+    const end = new Date(start); end.setDate(start.getDate() + 6);
+    const f = x => x.toLocaleDateString('en-CA');
+    return [f(start), f(end)];
+  }
+
+  function inPeriod(date) {
+    if (currentPeriod === 'day') return date === document.getElementById('filterDate').value;
+    if (currentPeriod === 'week') { const [a, b] = weekRange(); return date >= a && date <= b; }
+    if (currentPeriod === 'month') return (date || '').startsWith(document.getElementById('filterMonth').value);
+    return true;
+  }
+
   function getFilteredRecords() {
     const d = document.getElementById('filterDate').value;
     const m = document.getElementById('filterMonth').value;
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
     return records.filter(r => {
-      if (currentPeriod === 'day' && r.date !== d) return false;
-      if (currentPeriod === 'month' && !r.date.startsWith(m)) return false;
+      if (!inPeriod(r.date)) return false;
       if (q && !r.name.toLowerCase().includes(q) && !(r.note || '').toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
@@ -1026,6 +1073,40 @@
 
   function escapeHtml(s) {
     return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // Report: outstanding debts on one side, money received on the other.
+  function reportHtml(list) {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const debtMap = {};
+    list.forEach(r => {
+      const owed = Math.max(0, Number(r.total || 0) - Number(r.paid || 0));
+      if (owed > 0) debtMap[r.name] = (debtMap[r.name] || 0) + owed;
+    });
+    const debtors = Object.entries(debtMap).sort((a, b) => b[1] - a[1]);
+    const debtTotal = debtors.reduce((s, [, v]) => s + v, 0);
+
+    const received = [];
+    records.forEach(r => {
+      if (q && !r.name.toLowerCase().includes(q)) return;
+      const payments = Array.isArray(r.payments) ? r.payments : [];
+      payments.forEach(p => { if (p.date && inPeriod(p.date)) received.push({ name: r.name, date: p.date, amount: Number(p.amount || 0) }); });
+      const unknown = Number(r.paid || 0) - payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+      if (unknown > 0 && inPeriod(r.date)) received.push({ name: r.name, date: r.date, amount: unknown });
+    });
+    received.sort((a, b) => a.date.localeCompare(b.date));
+    const receivedTotal = received.reduce((s, x) => s + x.amount, 0);
+
+    const debtRows = debtors.map(([name, v], i) =>
+      `<div class="rep-row"><span>${i + 1}. ${escapeHtml(name)}</span><strong class="text-danger">${fmtMoney(v)}</strong></div>`).join('')
+      || `<div class="cust-meta">${tr('មិនមានទិន្នន័យ')}</div>`;
+    const recvRows = received.map((x, i) =>
+      `<div class="rep-row"><span>${i + 1}. ${escapeHtml(x.name)}<small>${escapeHtml(fmtDate(x.date))}</small></span><strong class="text-success">${fmtMoney(x.amount)}</strong></div>`).join('')
+      || `<div class="cust-meta">${tr('មិនមានទិន្នន័យ')}</div>`;
+    return `<div class="report-grid">
+      <div class="item-card rep-col"><div class="rep-title text-danger">${tr('📌 ប្រាក់ជំពាក់ដែលនៅសល់')}</div><div class="rep-sum text-danger">${fmtMoney(debtTotal)}</div>${debtRows}</div>
+      <div class="item-card rep-col"><div class="rep-title text-success">${tr('✅ ប្រាក់ទទួលបាន')}</div><div class="rep-sum text-success">${fmtMoney(receivedTotal)}</div>${recvRows}</div>
+    </div>`;
   }
 
   function renderAll() {
@@ -1042,6 +1123,18 @@
     document.getElementById('sumDebt').textContent = fmtMoney(sumDebt);
 
     const container = document.getElementById('listContainer');
+    const weekEl = document.getElementById('weekRange');
+    if (currentPeriod === 'week') {
+      const [a, b] = weekRange();
+      weekEl.textContent = `📆 ${fmtDate(a)} – ${fmtDate(b)}`;
+      weekEl.style.display = 'block';
+    } else weekEl.style.display = 'none';
+
+    if (currentView === 'report') {
+      container.innerHTML = reportHtml(list);
+      applyLanguage();
+      return;
+    }
     if (list.length === 0) {
       container.innerHTML = `<div class="empty">${tr('មិនទាន់មានទិន្នន័យកត់ត្រាទេ។ ចុចប៊ូតុង "➕ កត់ត្រាបាញ់ថ្នាំថ្មី" ខាងក្រោម។')}</div>`;
       applyLanguage();
@@ -1066,23 +1159,23 @@
         const debt = Math.max(0, c.total - c.paid);
         const badge = debt <= 0 ? `<span class="badge badge-paid">${tr('បង់រួច')}</span>` : (c.paid > 0 ? `<span class="badge badge-partial">${tr('នៅជំពាក់')}</span>` : `<span class="badge badge-debt">${tr('ជំពាក់ទាំងអស់')}</span>`);
         const safeName = escapeHtml(c.name).replace(/'/g, "\'");
-        const detailsExpanded = expandedCustomerName === c.name;
-        const history = c.records.map(r => {
+        const detailsExpanded = true;
+        const history = records.filter(x => x.name === c.name).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id - b.id).map(r => {
           const recordDebt = Math.max(0, Number(r.total || 0) - Number(r.paid || 0));
           const payments = Array.isArray(r.payments) ? r.payments : [];
           const datedPaid = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
           const unknownPaid = Math.max(0, Number(r.paid || 0) - datedPaid);
           const paymentDetails = payments.map(p =>
-            `<div class="cust-meta">${tr('💵 ថ្ងៃសង៖ ')}${escapeHtml(p.date || (language === 'en' ? 'No date' : 'មិនមានកាលបរិច្ឆេទ'))} • ${fmtMoney(p.amount)}</div>`
+            `<div class="cust-meta">${tr('💵 ថ្ងៃសង៖ ')}${escapeHtml(p.date ? fmtDate(p.date) : (language === 'en' ? 'No date' : 'មិនមានកាលបរិច្ឆេទ'))} • ${fmtMoney(p.amount)}</div>`
           ).join('');
           const unknownPayment = unknownPaid > 0
             ? `<div class="cust-meta">${language === 'en' ? `💵 Paid ${fmtMoney(unknownPaid)} • no date (old record)` : `💵 បានសង ${fmtMoney(unknownPaid)} • មិនមានកាលបរិច្ឆេទ (ទិន្នន័យចាស់)`}</div>`
             : '';
           return `
             <div style="padding:7px 0; border-bottom:1px solid var(--border);">
-              <div class="cust-meta">${tr('🚁 ថ្ងៃបាញ់ថ្នាំ៖ ')}${escapeHtml(r.date || '')} • <strong>${fmtHa(r.hectares)}</strong>${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
+              <div class="cust-meta">${tr('🚁 ថ្ងៃបាញ់ថ្នាំ៖ ')}${escapeHtml(fmtDate(r.date))} • <strong>${fmtHa(r.hectares)}</strong>${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
               ${r.note ? `<div class="note-line">📝 ${escapeHtml(r.note)}</div>` : ''}
-              ${recordDebt > 0 ? `<div class="cust-meta text-danger">${tr('📌 ថ្ងៃជំពាក់៖ ')}${escapeHtml(r.date || '')} • ${fmtMoney(recordDebt)}</div>` : ''}
+              ${recordDebt > 0 ? `<div class="cust-meta text-danger">${tr('📌 ថ្ងៃជំពាក់៖ ')}${escapeHtml(fmtDate(r.date))} • ${fmtMoney(recordDebt)}</div>` : ''}
               ${paymentDetails}${unknownPayment}
               <button class="btn btn-outline btn-sm" style="margin-top:6px;" onclick="editRecord(${r.id})">${tr('✏️ កែប្រែ')}</button>
             </div>
@@ -1096,7 +1189,7 @@
                 <span class="seq-no">${idx + 1}.</span> ${escapeHtml(c.name)} <span aria-hidden="true">${detailsExpanded ? '▾' : '▸'}</span>
               </button>
               <button type="button" class="btn btn-outline btn-sm btn-icon-sm" style="margin-left:6px;" onclick="editCustomer('${safeName}')" aria-label="Edit">✏️</button>
-                <div class="cust-meta">${c.count}${tr(' ដង • ')}${tr('ថ្ងៃចុងក្រោយ៖')}${c.lastDate}</div>
+                <div class="cust-meta">${c.count}${tr(' ដង • ')}${tr('ថ្ងៃចុងក្រោយ៖')}${fmtDate(c.lastDate)}</div>
                 ${(() => { const crops = [...new Set(c.records.map(r => r.crop).filter(Boolean))]; return crops.length ? `<div class="cust-meta">${crops.map(x => `<span class="crop-tag">${escapeHtml(x)}</span>`).join('')}</div>` : ''; })()}
                 ${(() => { const n = c.records.filter(r => r.note).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0))[0]; return n ? `<div class="note-line">📝 ${escapeHtml(n.note)}</div>` : ''; })()}
               </div>
@@ -1130,7 +1223,7 @@
             <div class="card-head">
               <div>
                 <div class="cust-name"><span class="seq-no">${idx + 1}.</span> ${escapeHtml(r.name)}</div>
-                <div class="cust-meta">📅 ${r.date} • ${fmtHa(r.hectares)} × ${fmtMoney(r.rate)}${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
+                <div class="cust-meta">📅 ${fmtDate(r.date)} • ${fmtHa(r.hectares)} × ${fmtMoney(r.rate)}${r.crop ? ` <span class="crop-tag">${escapeHtml(r.crop)}</span>` : ''}</div>
                 ${r.note ? `<div class="note-line">📝 ${escapeHtml(r.note)}</div>` : ''}
               </div>
               ${badge}
@@ -1438,22 +1531,28 @@
     showToast(`🗑️ ${tr('បានលុបទិន្នន័យ')}`);
   }
 
+  const moneyText = n => (Number(n) > 0 ? Number(n).toLocaleString('en-US') + '៛' : '');
+  const parseMoneyInput = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
+  function formatPayInput(el) {
+    el.value = moneyText(parseMoneyInput(el.value));
+  }
+
   function openPayModal(name, debt) {
     currentDebtBalance = debt;
     document.getElementById('payCustName').value = name;
     document.getElementById('payModalInfo').innerHTML = `${tr('អតិថិជន៖ ')}<strong>${escapeHtml(name)}</strong><br>${tr('ទឹកប្រាក់នៅជំពាក់៖ ')}<strong class="text-danger">${fmtMoney(debt, true)}</strong>`;
-    document.getElementById('quickPayAmount').value = debt;
+    document.getElementById('quickPayAmount').value = moneyText(debt);
     document.getElementById('quickPayDate').value = getToday();
     document.getElementById('payModal').classList.add('open');
   }
 
   function setQuickPay(val) {
-    document.getElementById('quickPayAmount').value = val === 'all' ? currentDebtBalance : Math.min(currentDebtBalance, val);
+    document.getElementById('quickPayAmount').value = moneyText(val === 'all' ? currentDebtBalance : Math.min(currentDebtBalance, val));
   }
 
   function confirmPayment() {
     const name = document.getElementById('payCustName').value;
-    let amount = parseFloat(document.getElementById('quickPayAmount').value) || 0;
+    let amount = parseMoneyInput(document.getElementById('quickPayAmount').value);
     const paymentDate = document.getElementById('quickPayDate').value;
     if (amount <= 0) { showToast(`⚠️ ${tr('សូមបញ្ចូលចំនួនប្រាក់សង')}`); return; }
     if (amount > currentDebtBalance) { showToast(`⚠️ ${tr('ចំនួនប្រាក់សងលើសប្រាក់ដែលនៅជំពាក់')}`); return; }
@@ -1490,7 +1589,7 @@ ${tr('ហិកតាសរុប៖')} ${fmtHa(ha)}
 ${tr('ទឹកប្រាក់សរុប៖')} ${fmtMoney(total, true)}
 ${tr('បានបង់រួច៖')} ${fmtMoney(paid, true)}
 ${tr('នៅជំពាក់៖')} ${fmtMoney(debt, true)}
-${tr('ថ្ងៃចុងក្រោយ៖')} ${lastDate}
+${tr('ថ្ងៃចុងក្រោយ៖')} ${fmtDate(lastDate)}
 ${tr('សូមអរគុណ!')}`
       : `🧾 វិក្កយបត្រ៖ ម៉ាឡែន ដ្រូនបាញ់ថ្នាំ
 អតិថិជន៖ ${name}
