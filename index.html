@@ -507,8 +507,9 @@
     <div class="set-row tap" onclick="exportBackup()"><div class="set-ico" style="background:#d1fae5;">💾</div><div class="set-label">ទាញយកទិន្នន័យ (Export JSON)</div><span class="set-arrow">›</span></div>
     <label class="set-row tap"><div class="set-ico" style="background:#dbeafe;">📂</div><div class="set-label">នាំចូលទិន្នន័យ (Import JSON)</div><span class="set-arrow">›</span><input type="file" accept=".json" style="display:none;" onchange="importBackup(event)"></label>
     <div class="set-row tap" onclick="driveBackup()"><div class="set-ico" style="background:#dbeafe;">☁️</div><div class="set-label">Backup ទៅ Google Drive (Gmail)</div><span class="set-arrow">›</span></div>
-    <div class="set-row"><div class="set-ico" style="background:#dbeafe;">🔄</div><div class="set-label">Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត<span class="set-sub" id="netStatus"></span></div>
+    <div class="set-row"><div class="set-ico" style="background:#dbeafe;">🔄</div><div class="set-label">Sync/Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត<span class="set-sub" id="netStatus"></span></div>
       <label class="switch"><input type="checkbox" id="setAutoBackup" onchange="updateSetting('autoBackup', this.checked); if(this.checked) autoBackupNow();"><span></span></label></div>
+    <div class="set-row tap" onclick="driveSync()"><div class="set-ico" style="background:#d1fae5;">🔄</div><div class="set-label">Sync បញ្ចូលគ្នាជាមួយឧបករណ៍ផ្សេង (Google Drive)</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="driveRestore()"><div class="set-ico" style="background:#e0e7ff;">☁️</div><div class="set-label">Restore ពី Google Drive (Gmail)</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="exportExcel()"><div class="set-ico" style="background:#dcfce7;">📊</div><div class="set-label">ទាញយកបញ្ជី Excel (CSV)</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="exportPDF()"><div class="set-ico" style="background:#fef3c7;">📄</div><div class="set-label">ទាញយកបញ្ជី PDF</div><span class="set-arrow">›</span></div>
@@ -739,11 +740,14 @@
   let currentDebtBalance = 0;
   let expandedCustomerName = '';
   const translations = {
-    'Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត': 'Auto-backup to Google Drive when online',
+    '🔄 Sync រួចរាល់ មានទិន្នន័យថ្មីពីឧបករណ៍ផ្សេង': '🔄 Synced — new data from another device',
+    '🔄 Sync រួចរាល់': '🔄 Synced',
+    'Sync បញ្ចូលគ្នាជាមួយឧបករណ៍ផ្សេង (Google Drive)': 'Sync & merge with other devices (Google Drive)',
+    'Sync/Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត': 'Auto-backup to Google Drive when online',
     '☁️ Backup ស្វ័យប្រវត្តិទៅ Google Drive': '☁️ Auto-backed up to Google Drive',
     'អនឡាញ': 'Online',
     'អុហ្វឡាញ (រក្សាទុកក្នុងទូរស័ព្ទ)': 'Offline (saved on phone)',
-    'Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត': 'Auto-backup to Google Drive when online',
+    'Sync/Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត': 'Auto-backup to Google Drive when online',
     '☁️ Backup ស្វ័យប្រវត្តិទៅ Google Drive': '☁️ Auto-backed up to Google Drive',
     'អនឡាញ': 'Online',
     'អុហ្វឡាញ (រក្សាទុកក្នុងទូរស័ព្ទ)': 'Offline (saved on phone)',
@@ -1554,6 +1558,7 @@
 
   function deleteRecord(id) {
     if (!confirm(tr('តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?'))) return;
+    addTombs([id]);
     records = records.filter(r => r.id !== id);
     persist();
     renderAll();
@@ -1732,12 +1737,17 @@ ${tr('សូមអរគុណ!')}`
     return out;
   }
 
+  const TOMB_KEY = 'malen_app_deleted_v1';
+  const getTombs = () => { try { return JSON.parse(localStorage.getItem(TOMB_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const addTombs = ids => { const t = getTombs(), now = Date.now(); ids.forEach(id => t[id] = now); localStorage.setItem(TOMB_KEY, JSON.stringify(t)); };
+
   function buildBackupContents() {
     return JSON.stringify({
       app: 'malen-app',
       version: BACKUP_FORMAT_VERSION,
       exportedAt: new Date().toISOString(),
       records,
+      deleted: getTombs(),
       localStorage: collectAppStorage()
     }, null, 2);
   }
@@ -2218,13 +2228,13 @@ ${tr('សូមអរគុណ!')}`
     autoBackupBusy = true;
     try {
       const token = await getDriveToken(true);
-      await driveUpload(token);
-      markBackupDone();
-      showToast(tr('☁️ Backup ស្វ័យប្រវត្តិទៅ Google Drive'));
+      const changed = await driveSyncWith(token);
+      showToast(tr(changed ? '🔄 Sync រួចរាល់ មានទិន្នន័យថ្មីពីឧបករណ៍ផ្សេង' : '☁️ Backup ស្វ័យប្រវត្តិទៅ Google Drive'));
     } catch (e) { /* silent: will retry on next change or when online */ }
     autoBackupBusy = false;
   }
   window.addEventListener('online', () => { updateNetBadge(); scheduleAutoBackup(); });
+  setTimeout(() => { if (settings.autoBackup) autoBackupNow(); }, 3000);
   window.addEventListener('offline', updateNetBadge);
   function updateNetBadge() {
     const el = document.getElementById('netStatus');
@@ -2246,6 +2256,48 @@ ${tr('សូមអរគុណ!')}`
       body
     });
     if (!res.ok) throw new Error(`drive ${res.status}`);
+  }
+
+  // Merge remote data into local by record id (newest updatedAt wins, deletions tracked).
+  function mergeRemote(data) {
+    const remote = data && Array.isArray(data.records) ? data.records : [];
+    const tombs = getTombs();
+    Object.entries(data && data.deleted || {}).forEach(([id, ts]) => { if (!(tombs[id] >= ts)) tombs[id] = ts; });
+    const map = new Map(records.map(r => [String(r.id), r]));
+    remote.forEach(r => {
+      if (!r || typeof r !== 'object' || r.id == null) return;
+      const local = map.get(String(r.id));
+      if (!local || (r.updatedAt || 0) > (local.updatedAt || 0)) {
+        map.set(String(r.id), { ...r, name: sanitizeText(r.name, 80), phone: sanitizePhone(r.phone), note: sanitizeText(r.note, 300), crop: sanitizeText(r.crop, 40) });
+      }
+    });
+    const merged = [...map.values()].filter(r => !(tombs[r.id] >= (r.updatedAt || 0)));
+    localStorage.setItem(TOMB_KEY, JSON.stringify(tombs));
+    const changed = JSON.stringify(merged) !== JSON.stringify(records);
+    if (changed) { records = merged; saveLocalRecords(); renderAll(); }
+    return changed;
+  }
+
+  async function driveSyncWith(token) {
+    const id = await driveFindBackup(token);
+    let changed = false;
+    if (id) {
+      const res = await fetch(`${DRIVE_API}/drive/v3/files/${id}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(`drive ${res.status}`);
+      changed = mergeRemote(await res.json());
+    }
+    await driveUpload(token);
+    markBackupDone();
+    return changed;
+  }
+
+  async function driveSync() {
+    const token = await driveToken();
+    if (!token) return;
+    try {
+      const changed = await driveSyncWith(token);
+      showToast(tr(changed ? '🔄 Sync រួចរាល់ មានទិន្នន័យថ្មីពីឧបករណ៍ផ្សេង' : '🔄 Sync រួចរាល់'));
+    } catch (e) { showToast(`❌ Sync: ${e.message}`); }
   }
 
   async function driveBackup() {
@@ -2277,6 +2329,7 @@ ${tr('សូមអរគុណ!')}`
   function clearAllData() {
     if (!guardSensitive()) return;
     if (!confirm(tr('តើអ្នកពិតជាចង់លុបទិន្នន័យទាំងអស់មែនទេ? សូម Backup ជាមុន!'))) return;
+    addTombs(records.map(r => r.id));
     records = [];
     persist();
     renderAll();
