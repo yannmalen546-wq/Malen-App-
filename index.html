@@ -8,6 +8,7 @@
   <meta name="description" content="កម្មវិធីកត់ត្រាការងារដ្រូន ផ្ទៃដី និងបំណុលអតិថិជន។">
   <link rel="manifest" href="manifest.webmanifest">
   <script async src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script async defer src="https://accounts.google.com/gsi/client"></script>
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -500,6 +501,8 @@
     <div class="set-row"><div class="set-label" style="font-size:0.78rem; color:var(--muted); font-weight:400;">ទិន្នន័យត្រូវបានរក្សាទុកក្នុងទូរស័ព្ទនេះ (Local database) ប្រើបានដោយគ្មានអ៊ីនធឺណិត។ សូម Backup ទុកជាប្រចាំ។<span class="set-sub" id="lastBackupInfo"></span></div></div>
     <div class="set-row tap" onclick="exportBackup()"><div class="set-ico" style="background:#d1fae5;">💾</div><div class="set-label">ទាញយកទិន្នន័យ (Export JSON)</div><span class="set-arrow">›</span></div>
     <label class="set-row tap"><div class="set-ico" style="background:#dbeafe;">📂</div><div class="set-label">នាំចូលទិន្នន័យ (Import JSON)</div><span class="set-arrow">›</span><input type="file" accept=".json" style="display:none;" onchange="importBackup(event)"></label>
+    <div class="set-row tap" onclick="driveBackup()"><div class="set-ico" style="background:#dbeafe;">☁️</div><div class="set-label">Backup ទៅ Google Drive (Gmail)</div><span class="set-arrow">›</span></div>
+    <div class="set-row tap" onclick="driveRestore()"><div class="set-ico" style="background:#e0e7ff;">☁️</div><div class="set-label">Restore ពី Google Drive (Gmail)</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="exportExcel()"><div class="set-ico" style="background:#dcfce7;">📊</div><div class="set-label">ទាញយកបញ្ជី Excel (CSV)</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="exportPDF()"><div class="set-ico" style="background:#fef3c7;">📄</div><div class="set-label">ទាញយកបញ្ជី PDF</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="shareAllData()"><div class="set-ico" style="background:#cffafe;">📤</div><div class="set-label">ចែករំលែកទិន្នន័យទាំងអស់</div><span class="set-arrow">›</span></div>
@@ -778,6 +781,14 @@
     '💾 ទាញយកទិន្នន័យ (Export JSON)': '💾 Export data (JSON)',
     '📂 នាំចូលទិន្នន័យ (Import JSON)': '📂 Import data (JSON)',
     'ទាញយកបញ្ជី Excel (CSV)': 'Export list (Excel CSV)',
+    'Backup ទៅ Google Drive (Gmail)': 'Back up to Google Drive (Gmail)',
+    'Restore ពី Google Drive (Gmail)': 'Restore from Google Drive (Gmail)',
+    'មិនទាន់ទាញ Google Sign-in បាន សូមពិនិត្យអ៊ីនធឺណិត': 'Google Sign-in is not loaded. Check your internet connection.',
+    'ការចូល Google បរាជ័យ': 'Google sign-in failed',
+    '☁️ បាន Backup ទៅ Google Drive': '☁️ Backed up to Google Drive',
+    'រក្សាទុកទៅ Google Drive បរាជ័យ': 'Saving to Google Drive failed',
+    'រកមិនឃើញ Backup ក្នុង Google Drive': 'No backup found in Google Drive',
+    'ទាញយកពី Google Drive បរាជ័យ': 'Restoring from Google Drive failed',
     'ទាញយកបញ្ជី PDF': 'Export list (PDF)',
     'ប្រចាំសប្តាហ៍': 'Weekly',
     '📌 ប្រាក់ជំពាក់ដែលនៅសល់': '📌 Outstanding debt',
@@ -2121,6 +2132,80 @@ ${tr('សូមអរគុណ!')}`
         if (++pinFails >= 5) { pinFails = 0; pinBlockedUntil = Date.now() + 30000; logSecurityEvent('pin_failed', '5 failed PIN attempts'); }
         renderPin(pinMode === 'unlock' ? 'បញ្ចូលលេខកូដ PIN' : 'បញ្ចូល PIN ដើម្បីបិទ');
       }
+    }
+  }
+
+  // Google Drive backup: one JSON file in the app's private appDataFolder (scope drive.appdata).
+  const GOOGLE_CLIENT_ID = '396024337739-rfevgn8ae47drc8ht7fairon9qnjo6ac.apps.googleusercontent.com';
+  const DRIVE_FILE_NAME = 'malen-app-backup.json';
+  const DRIVE_API = 'https://www.googleapis.com';
+
+  function getDriveToken() {
+    return new Promise((resolve, reject) => {
+      if (!(window.google && google.accounts && google.accounts.oauth2)) {
+        showToast(`❌ ${tr('មិនទាន់ទាញ Google Sign-in បាន សូមពិនិត្យអ៊ីនធឺណិត')}`);
+        return reject(new Error('gis unavailable'));
+      }
+      google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'https://www.googleapis.com/auth/drive.appdata',
+        callback: resp => resp.access_token ? resolve(resp.access_token) : reject(new Error(resp.error || 'auth')),
+        error_callback: err => reject(new Error(err && err.type || 'auth'))
+      }).requestAccessToken();
+    });
+  }
+
+  async function driveFindBackup(token) {
+    const res = await fetch(`${DRIVE_API}/drive/v3/files?spaces=appDataFolder&q=${encodeURIComponent(`name='${DRIVE_FILE_NAME}'`)}&fields=files(id)`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`drive ${res.status}`);
+    const files = (await res.json()).files;
+    return files.length ? files[0].id : null;
+  }
+
+  async function driveToken() {
+    try { return await getDriveToken(); } catch (e) {
+      if (e.message !== 'gis unavailable') showToast(`❌ ${tr('ការចូល Google បរាជ័យ')}`);
+      return null;
+    }
+  }
+
+  async function driveBackup() {
+    const token = await driveToken();
+    if (!token) return;
+    try {
+      const existingId = await driveFindBackup(token);
+      const boundary = 'malen' + Date.now();
+      const metadata = existingId ? {} : { name: DRIVE_FILE_NAME, parents: ['appDataFolder'] };
+      const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${buildBackupContents()}\r\n--${boundary}--`;
+      const url = existingId
+        ? `${DRIVE_API}/upload/drive/v3/files/${existingId}?uploadType=multipart`
+        : `${DRIVE_API}/upload/drive/v3/files?uploadType=multipart`;
+      const res = await fetch(url, {
+        method: existingId ? 'PATCH' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body
+      });
+      if (!res.ok) throw new Error(`drive ${res.status}`);
+      markBackupDone();
+      showToast(tr('☁️ បាន Backup ទៅ Google Drive'));
+    } catch {
+      showToast(`❌ ${tr('រក្សាទុកទៅ Google Drive បរាជ័យ')}`);
+    }
+  }
+
+  async function driveRestore() {
+    const token = await driveToken();
+    if (!token) return;
+    try {
+      const id = await driveFindBackup(token);
+      if (!id) { showToast(tr('រកមិនឃើញ Backup ក្នុង Google Drive')); return; }
+      const res = await fetch(`${DRIVE_API}/drive/v3/files/${id}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(`drive ${res.status}`);
+      applyBackupData(await res.json());
+    } catch {
+      showToast(`❌ ${tr('ទាញយកពី Google Drive បរាជ័យ')}`);
     }
   }
 
