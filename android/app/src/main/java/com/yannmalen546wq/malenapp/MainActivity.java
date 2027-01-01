@@ -259,7 +259,7 @@ public final class MainActivity extends Activity {
                                 .getAuthorizationResultFromIntent(data);
                 deliverDriveToken(result.getAccessToken(), null);
             } catch (Exception e) {
-                deliverDriveToken(null, "cancelled");
+                deliverDriveToken(null, "resultCode=" + resultCode + " " + e.getClass().getSimpleName() + ": " + e.getMessage());
             }
             return;
         }
