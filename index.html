@@ -1170,7 +1170,7 @@
         const debt = Math.max(0, c.total - c.paid);
         const badge = debt <= 0 ? `<span class="badge badge-paid">${tr('បង់រួច')}</span>` : (c.paid > 0 ? `<span class="badge badge-partial">${tr('នៅជំពាក់')}</span>` : `<span class="badge badge-debt">${tr('ជំពាក់ទាំងអស់')}</span>`);
         const safeName = escapeHtml(c.name).replace(/'/g, "\'");
-        const detailsExpanded = true;
+        const detailsExpanded = expandedCustomerName === c.name;
         const history = records.filter(x => x.name === c.name).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id - b.id).map(r => {
           const recordDebt = Math.max(0, Number(r.total || 0) - Number(r.paid || 0));
           const payments = Array.isArray(r.payments) ? r.payments : [];
