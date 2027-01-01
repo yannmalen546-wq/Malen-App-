@@ -311,6 +311,10 @@
     body[data-view="settings"] .main-view, body:not([data-view="settings"]) #settingsView { display: none; }
     body:not([data-view="home"]) .app-cover, body:not([data-view="home"]) .nav-tabs { display: none; }
     body[data-view="history"] .summary-grid { display: none; }
+    .date-field { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+    .date-field .date-text { width: 100%; padding-right: 38px; }
+    .date-field .date-pick { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; font-size: 1.1rem; padding: 4px 6px; cursor: pointer; }
+    .date-field input[type="date"] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
     .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
     .rep-col { padding: 10px; }
     .rep-title { font-weight: 800; font-size: 0.82rem; }
@@ -387,7 +391,7 @@
 
   <!-- Date & Search -->
   <div class="controls-row">
-    <input type="date" id="filterDate" class="input" style="max-width: 155px;" onchange="renderAll()">
+    <input type="date" id="filterDate" class="input" style="max-width: 185px;" onchange="renderAll()">
     <input type="month" id="filterMonth" class="input" style="max-width: 155px; display:none;" onchange="renderAll()">
     <input type="text" id="searchInput" class="input" autocomplete="off" placeholder="🔍 ស្វែងរកឈ្មោះអតិថិជន..." oninput="renderAll()">
   </div>
@@ -791,6 +795,7 @@
     'ទាញយកពី Google Drive បរាជ័យ': 'Restoring from Google Drive failed',
     'ទាញយកបញ្ជី PDF': 'Export list (PDF)',
     'ប្រចាំសប្តាហ៍': 'Weekly',
+    'ថ្ងៃខែមិនត្រឹមត្រូវ (ឧ. 27/12/2026)': 'Invalid date (e.g. 27/12/2026)',
     '📌 ប្រាក់ជំពាក់ដែលនៅសល់': '📌 Outstanding debt',
     '✅ ប្រាក់ទទួលបាន': '✅ Money received',
     'មិនមានទិន្នន័យ': 'No data',
@@ -1014,6 +1019,7 @@
     applyLanguage();
     renderAll();
     renderSettingsUI();
+    refreshDateFields();
   }
 
   function showToast(msg) {
@@ -2218,6 +2224,74 @@ ${tr('សូមអរគុណ!')}`
     switchView('home');
     showToast(`🗑️ ${tr('បានលុបទិន្នន័យទាំងអស់')}`);
   }
+
+  // Date fields: show the date in Khmer/English, allow typing dd/mm/yyyy or picking from the calendar.
+  const KHMER_DIGITS = '០១២៣៤៥៦៧៨៩';
+  function shortDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return '';
+    const mo = Number(m[2]) - 1, d = Number(m[3]);
+    return language === 'en' ? `${d} ${EN_MONTHS[mo]} ${m[1]}` : `${toKhmerDigits(d)} ${KM_MONTHS[mo]} ${toKhmerDigits(m[1])}`;
+  }
+
+  function parseTypedDate(text) {
+    const t = String(text).replace(/[០-៩]/g, c => KHMER_DIGITS.indexOf(c));
+    const p = t.match(/\d+/g);
+    if (!p || p.length < 3) return '';
+    let [d, mo, y] = p.map(Number);
+    if (p[0].length === 4) [y, mo, d] = [d, mo, y];
+    if (y < 100) y += 2000;
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+    return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function enhanceDateInput(input) {
+    const wrap = document.createElement('div');
+    wrap.className = 'date-field';
+    if (input.style.maxWidth) wrap.style.maxWidth = input.style.maxWidth;
+    input.parentNode.insertBefore(wrap, input);
+    const text = document.createElement('input');
+    text.type = 'text';
+    text.className = 'input date-text';
+    text.inputMode = 'numeric';
+    text.autocomplete = 'off';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'date-pick';
+    btn.textContent = '📅';
+    wrap.append(text, btn, input);
+    input.style.maxWidth = '';
+    const nativeValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const show = () => { text.value = shortDate(input.value); };
+    Object.defineProperty(input, 'value', {
+      get() { return nativeValue.get.call(input); },
+      set(v) { nativeValue.set.call(input, v); show(); }
+    });
+    const commit = () => {
+      const iso = parseTypedDate(text.value);
+      if (iso) {
+        if (iso !== input.value) { nativeValue.set.call(input, iso); input.dispatchEvent(new Event('change', { bubbles: true })); }
+      } else if (text.value.trim()) showToast(`⚠️ ${tr('ថ្ងៃខែមិនត្រឹមត្រូវ (ឧ. 27/12/2026)')}`);
+      show();
+    };
+    text.addEventListener('focus', () => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.value);
+      if (m) text.value = `${m[3]}/${m[2]}/${m[1]}`;
+      text.select();
+    });
+    text.addEventListener('blur', commit);
+    text.addEventListener('keydown', e => { if (e.key === 'Enter') text.blur(); });
+    btn.addEventListener('click', () => {
+      if (input.showPicker) { input.style.pointerEvents = 'auto'; try { input.showPicker(); } catch { input.focus(); } input.style.pointerEvents = ''; }
+      else input.focus();
+    });
+    input.addEventListener('change', show);
+    input._refreshDate = show;
+    show();
+  }
+  document.querySelectorAll('input[type="date"]').forEach(enhanceDateInput);
+  const refreshDateFields = () => document.querySelectorAll('input[type="date"]').forEach(i => i._refreshDate && i._refreshDate());
 
   applyLanguage();
   renderAll();
