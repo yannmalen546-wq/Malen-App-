@@ -507,6 +507,8 @@
     <div class="set-row tap" onclick="exportBackup()"><div class="set-ico" style="background:#d1fae5;">💾</div><div class="set-label">ទាញយកទិន្នន័យ (Export JSON)</div><span class="set-arrow">›</span></div>
     <label class="set-row tap"><div class="set-ico" style="background:#dbeafe;">📂</div><div class="set-label">នាំចូលទិន្នន័យ (Import JSON)</div><span class="set-arrow">›</span><input type="file" accept=".json" style="display:none;" onchange="importBackup(event)"></label>
     <div class="set-row tap" onclick="driveBackup()"><div class="set-ico" style="background:#dbeafe;">☁️</div><div class="set-label">Backup ទៅ Google Drive (Gmail)</div><span class="set-arrow">›</span></div>
+    <div class="set-row"><div class="set-ico" style="background:#dbeafe;">🔄</div><div class="set-label">Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត<span class="set-sub" id="netStatus"></span></div>
+      <label class="switch"><input type="checkbox" id="setAutoBackup" onchange="updateSetting('autoBackup', this.checked); if(this.checked) autoBackupNow();"><span></span></label></div>
     <div class="set-row tap" onclick="driveRestore()"><div class="set-ico" style="background:#e0e7ff;">☁️</div><div class="set-label">Restore ពី Google Drive (Gmail)</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="exportExcel()"><div class="set-ico" style="background:#dcfce7;">📊</div><div class="set-label">ទាញយកបញ្ជី Excel (CSV)</div><span class="set-arrow">›</span></div>
     <div class="set-row tap" onclick="exportPDF()"><div class="set-ico" style="background:#fef3c7;">📄</div><div class="set-label">ទាញយកបញ្ជី PDF</div><span class="set-arrow">›</span></div>
@@ -669,7 +671,7 @@
   const PIN_KEY = 'malen_app_pin_v1';
   const DEFAULT_SETTINGS = {
     dark: false, theme: 'emerald', currency: 'KHR', usdRate: 4000,
-    sound: true, reminder: false, reminderTime: '20:30', hideAmounts: false,
+    sound: true, reminder: false, reminderTime: '20:30', hideAmounts: false, autoBackup: false,
     rates: [], crops: []
   };
   const BASE_RATES = [40000, 35000];
@@ -737,6 +739,14 @@
   let currentDebtBalance = 0;
   let expandedCustomerName = '';
   const translations = {
+    'Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត': 'Auto-backup to Google Drive when online',
+    '☁️ Backup ស្វ័យប្រវត្តិទៅ Google Drive': '☁️ Auto-backed up to Google Drive',
+    'អនឡាញ': 'Online',
+    'អុហ្វឡាញ (រក្សាទុកក្នុងទូរស័ព្ទ)': 'Offline (saved on phone)',
+    'Backup ស្វ័យប្រវត្តិទៅ Google Drive ពេលមានអ៊ីនធឺណិត': 'Auto-backup to Google Drive when online',
+    '☁️ Backup ស្វ័យប្រវត្តិទៅ Google Drive': '☁️ Auto-backed up to Google Drive',
+    'អនឡាញ': 'Online',
+    'អុហ្វឡាញ (រក្សាទុកក្នុងទូរស័ព្ទ)': 'Offline (saved on phone)',
     'Malen App - ការកត់ត្រាការងារដ្រូន': 'Malen App - Drone Work Records',
     'ស្វាគមន៍មកកាន់ Malen App (Malen App ជាកម្មវិធីសម្រាប់កត់ត្រាការងារដ្រូនប្រចាំថ្ងៃដើម្បីភាពងាយស្រួលនឹងឆាប់រហ័ស)': 'Welcome to Malen App (a simple, fast app for recording daily drone spraying work)',
     'រូបគម្រប ម៉ាឡែន - ដ្រូនបាញ់ថ្នាំ': 'Malen drone spraying cover',
@@ -1032,6 +1042,7 @@
 
   function persist() {
     saveLocalRecords();
+    scheduleAutoBackup();
     const locale = language === 'en' ? 'en-US' : 'km-KH';
     document.getElementById('saveStatus').textContent = `✅ ${tr('បានរក្សាទុកស្វ័យប្រវត្តិ')} (${new Date().toLocaleTimeString(locale, {hour:'2-digit', minute:'2-digit'})})`;
   }
@@ -2002,6 +2013,8 @@ ${tr('សូមអរគុណ!')}`
     set('setReminder', el => el.checked = !!settings.reminder);
     set('setReminderTime', el => el.value = settings.reminderTime);
     set('setHide', el => el.checked = !!settings.hideAmounts);
+    set('setAutoBackup', el => el.checked = !!settings.autoBackup);
+    updateNetBadge();
     set('setPin', el => el.checked = !!localStorage.getItem(PIN_KEY));
     set('setUsdRate', el => el.value = settings.usdRate);
     set('usdRateRow', el => el.style.display = settings.currency === 'USD' ? 'flex' : 'none');
@@ -2156,8 +2169,11 @@ ${tr('សូមអរគុណ!')}`
     token ? resolve(token) : reject(new Error(error || 'auth'));
   };
 
-  function getDriveToken() {
-    return new Promise((resolve, reject) => {
+  let cachedDrive = { token: null, exp: 0 };
+  function getDriveToken(silent) {
+    if (cachedDrive.token && Date.now() < cachedDrive.exp) return Promise.resolve(cachedDrive.token);
+    return new Promise((resolve0, reject) => {
+      const resolve = t => { cachedDrive = { token: t, exp: Date.now() + 50 * 60 * 1000 }; resolve0(t); };
       if (window.AndroidBackup && AndroidBackup.requestDriveToken) {
         pendingDriveToken = { resolve, reject };
         AndroidBackup.requestDriveToken();
@@ -2172,7 +2188,7 @@ ${tr('សូមអរគុណ!')}`
         scope: 'https://www.googleapis.com/auth/drive.appdata',
         callback: resp => resp.access_token ? resolve(resp.access_token) : reject(new Error(resp.error || 'auth')),
         error_callback: err => reject(new Error(err && err.type || 'auth'))
-      }).requestAccessToken();
+      }).requestAccessToken(silent ? { prompt: 'none' } : undefined);
     });
   }
 
@@ -2191,24 +2207,52 @@ ${tr('សូមអរគុណ!')}`
     }
   }
 
+  let autoBackupTimer = null, autoBackupBusy = false;
+  function scheduleAutoBackup() {
+    if (!settings.autoBackup) return;
+    clearTimeout(autoBackupTimer);
+    autoBackupTimer = setTimeout(autoBackupNow, 5000);
+  }
+  async function autoBackupNow() {
+    if (!settings.autoBackup || !navigator.onLine || autoBackupBusy) return;
+    autoBackupBusy = true;
+    try {
+      const token = await getDriveToken(true);
+      await driveUpload(token);
+      markBackupDone();
+      showToast(tr('☁️ Backup ស្វ័យប្រវត្តិទៅ Google Drive'));
+    } catch (e) { /* silent: will retry on next change or when online */ }
+    autoBackupBusy = false;
+  }
+  window.addEventListener('online', () => { updateNetBadge(); scheduleAutoBackup(); });
+  window.addEventListener('offline', updateNetBadge);
+  function updateNetBadge() {
+    const el = document.getElementById('netStatus');
+    if (el) el.textContent = navigator.onLine ? '🟢 ' + tr('អនឡាញ') : '🔴 ' + tr('អុហ្វឡាញ (រក្សាទុកក្នុងទូរស័ព្ទ)');
+  }
+
+  async function driveUpload(token) {
+    const existingId = await driveFindBackup(token);
+    const boundary = 'malen' + Date.now();
+    const metadata = existingId ? {} : { name: DRIVE_FILE_NAME, parents: ['appDataFolder'] };
+    const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+      `--${boundary}\r\nContent-Type: application/json\r\n\r\n${buildBackupContents()}\r\n--${boundary}--`;
+    const url = existingId
+      ? `${DRIVE_API}/upload/drive/v3/files/${existingId}?uploadType=multipart`
+      : `${DRIVE_API}/upload/drive/v3/files?uploadType=multipart`;
+    const res = await fetch(url, {
+      method: existingId ? 'PATCH' : 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
+      body
+    });
+    if (!res.ok) throw new Error(`drive ${res.status}`);
+  }
+
   async function driveBackup() {
     const token = await driveToken();
     if (!token) return;
     try {
-      const existingId = await driveFindBackup(token);
-      const boundary = 'malen' + Date.now();
-      const metadata = existingId ? {} : { name: DRIVE_FILE_NAME, parents: ['appDataFolder'] };
-      const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${buildBackupContents()}\r\n--${boundary}--`;
-      const url = existingId
-        ? `${DRIVE_API}/upload/drive/v3/files/${existingId}?uploadType=multipart`
-        : `${DRIVE_API}/upload/drive/v3/files?uploadType=multipart`;
-      const res = await fetch(url, {
-        method: existingId ? 'PATCH' : 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
-        body
-      });
-      if (!res.ok) throw new Error(`drive ${res.status}`);
+      await driveUpload(token);
       markBackupDone();
       showToast(tr('☁️ បាន Backup ទៅ Google Drive'));
     } catch (e) {
