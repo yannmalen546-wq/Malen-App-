@@ -1,4 +1,4 @@
-const CACHE_NAME = 'malen-app-v43';
+const CACHE_NAME = 'malen-app-v44';
 const APP_SHELL = [
   'index.html',
   'manifest.webmanifest',

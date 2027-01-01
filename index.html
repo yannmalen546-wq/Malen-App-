@@ -2186,7 +2186,7 @@ ${tr('សូមអរគុណ!')}`
 
   async function driveToken() {
     try { return await getDriveToken(); } catch (e) {
-      if (e.message !== 'gis unavailable') showToast(`❌ ${tr('ការចូល Google បរាជ័យ')}`);
+      if (e.message !== 'gis unavailable') { showToast(`❌ ${tr('ការចូល Google បរាជ័យ')}: ${e.message}`.slice(0, 220)); alert(`Google: ${e.message}`); }
       return null;
     }
   }
@@ -2211,8 +2211,8 @@ ${tr('សូមអរគុណ!')}`
       if (!res.ok) throw new Error(`drive ${res.status}`);
       markBackupDone();
       showToast(tr('☁️ បាន Backup ទៅ Google Drive'));
-    } catch {
-      showToast(`❌ ${tr('រក្សាទុកទៅ Google Drive បរាជ័យ')}`);
+    } catch (e) {
+      showToast(`❌ ${tr('រក្សាទុកទៅ Google Drive បរាជ័យ')}: ${e.message}`);
     }
   }
 
@@ -2225,8 +2225,8 @@ ${tr('សូមអរគុណ!')}`
       const res = await fetch(`${DRIVE_API}/drive/v3/files/${id}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) throw new Error(`drive ${res.status}`);
       applyBackupData(await res.json());
-    } catch {
-      showToast(`❌ ${tr('ទាញយកពី Google Drive បរាជ័យ')}`);
+    } catch (e) {
+      showToast(`❌ ${tr('ទាញយកពី Google Drive បរាជ័យ')}: ${e.message}`);
     }
   }
 
