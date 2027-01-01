@@ -94,13 +94,13 @@
 
     /* Filter Tabs */
     .filter-row {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
       background: white; padding: 5px; border-radius: 14px; margin: 12px 0;
       border: 1px solid var(--border);
     }
     .filter-btn {
       border: none; background: transparent; padding: 8px 4px; border-radius: 10px;
-      font-size: 0.82rem; font-weight: 600; color: var(--muted); cursor: pointer;
+      font-size: 0.78rem; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap;
     }
     .filter-btn.active { background: var(--primary); color: white; }
 
@@ -311,9 +311,10 @@
     body[data-view="settings"] .main-view, body:not([data-view="settings"]) #settingsView { display: none; }
     body:not([data-view="home"]) .app-cover, body:not([data-view="home"]) .nav-tabs { display: none; }
     body[data-view="history"] .summary-grid { display: none; }
-    .date-field { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
-    .date-field .date-text { width: 100%; padding-right: 38px; }
-    .date-field .date-pick { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; font-size: 1.1rem; padding: 4px 6px; cursor: pointer; }
+    .date-field { position: relative; display: flex; align-items: center; flex: 0 0 172px; width: 172px; }
+    .date-field .date-text { width: 100%; padding-right: 40px; font-size: 0.88rem; }
+    .date-field .date-pick { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; border-radius: 9px; background: var(--primary); color: #fff; font-size: 1rem; line-height: 1; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .date-field .date-pick:active { opacity: .8; }
     .date-field input[type="date"] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
     .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
     .rep-col { padding: 10px; }
@@ -1038,7 +1039,7 @@
   function setPeriod(p) {
     currentPeriod = p;
     document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.period === p));
-    document.getElementById('filterDate').style.display = (p === 'day' || p === 'week') ? 'block' : 'none';
+    document.getElementById('filterDate').parentNode.style.display = (p === 'day' || p === 'week') ? 'flex' : 'none';
     document.getElementById('filterMonth').style.display = p === 'month' ? 'block' : 'none';
     renderAll();
   }
@@ -2249,7 +2250,6 @@ ${tr('សូមអរគុណ!')}`
   function enhanceDateInput(input) {
     const wrap = document.createElement('div');
     wrap.className = 'date-field';
-    if (input.style.maxWidth) wrap.style.maxWidth = input.style.maxWidth;
     input.parentNode.insertBefore(wrap, input);
     const text = document.createElement('input');
     text.type = 'text';
