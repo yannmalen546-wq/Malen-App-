@@ -10,8 +10,8 @@ android {
         applicationId "com.yannmalen546wq.malenapp"
         minSdk 24
         targetSdk 36
-        versionCode 9
-        versionName "2.0"
+        versionCode 10
+        versionName "2.1"
     }
 
     signingConfigs {
@@ -34,4 +34,8 @@ android {
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
+}
+
+dependencies {
+    implementation "com.google.android.gms:play-services-auth:21.3.0"
 }

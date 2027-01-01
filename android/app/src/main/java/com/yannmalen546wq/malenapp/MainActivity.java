@@ -33,6 +33,7 @@ public final class MainActivity extends Activity {
     private static final int CREATE_BACKUP_REQUEST = 1;
     private static final int PICK_BACKUP_REQUEST = 2;
     private static final int PICK_CONTACT_REQUEST = 3;
+    private static final int DRIVE_AUTH_REQUEST = 4;
     private static final String APP_URL = "https://yannmalen546-wq.github.io/Malen-App-/";
     private static final String APP_HOST = "yannmalen546-wq.github.io";
 
@@ -251,6 +252,17 @@ public final class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == DRIVE_AUTH_REQUEST) {
+            try {
+                com.google.android.gms.auth.api.identity.AuthorizationResult result =
+                        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this)
+                                .getAuthorizationResultFromIntent(data);
+                deliverDriveToken(result.getAccessToken(), null);
+            } catch (Exception e) {
+                deliverDriveToken(null, "cancelled");
+            }
+            return;
+        }
         if (requestCode == PICK_CONTACT_REQUEST) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 deliverContact(data.getData());
@@ -264,6 +276,37 @@ public final class MainActivity extends Activity {
                 pendingBackup = null;
             }
         }
+    }
+
+    // Native Google authorization: Google blocks OAuth inside WebViews.
+    private void requestDriveToken() {
+        com.google.android.gms.auth.api.identity.AuthorizationRequest request =
+                com.google.android.gms.auth.api.identity.AuthorizationRequest.builder()
+                        .setRequestedScopes(java.util.Collections.singletonList(
+                                new com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/drive.appdata")))
+                        .build();
+        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this)
+                .authorize(request)
+                .addOnSuccessListener(result -> {
+                    if (result.hasResolution() && result.getPendingIntent() != null) {
+                        try {
+                            startIntentSenderForResult(result.getPendingIntent().getIntentSender(),
+                                    DRIVE_AUTH_REQUEST, null, 0, 0, 0);
+                        } catch (android.content.IntentSender.SendIntentException e) {
+                            deliverDriveToken(null, "resolution");
+                        }
+                    } else {
+                        deliverDriveToken(result.getAccessToken(), null);
+                    }
+                })
+                .addOnFailureListener(e -> deliverDriveToken(null, String.valueOf(e.getMessage())));
+    }
+
+    private void deliverDriveToken(String token, String error) {
+        if (webView == null) return;
+        webView.evaluateJavascript("window.onDriveToken && window.onDriveToken("
+                + org.json.JSONObject.quote(token == null ? "" : token) + ","
+                + org.json.JSONObject.quote(error == null ? "" : error) + ")", null);
     }
 
     private void deliverContact(Uri uri) {
@@ -331,6 +374,11 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public String securityStatus() {
             return SecurityCheck.status(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestDriveToken() {
+            runOnUiThread(MainActivity.this::requestDriveToken);
         }
 
         @JavascriptInterface

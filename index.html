@@ -2147,8 +2147,22 @@ ${tr('សូមអរគុណ!')}`
   const DRIVE_FILE_NAME = 'malen-app-backup.json';
   const DRIVE_API = 'https://www.googleapis.com';
 
+  // Inside the Android app Google blocks web sign-in, so the native bridge supplies the token.
+  let pendingDriveToken = null;
+  window.onDriveToken = (token, error) => {
+    if (!pendingDriveToken) return;
+    const { resolve, reject } = pendingDriveToken;
+    pendingDriveToken = null;
+    token ? resolve(token) : reject(new Error(error || 'auth'));
+  };
+
   function getDriveToken() {
     return new Promise((resolve, reject) => {
+      if (window.AndroidBackup && AndroidBackup.requestDriveToken) {
+        pendingDriveToken = { resolve, reject };
+        AndroidBackup.requestDriveToken();
+        return;
+      }
       if (!(window.google && google.accounts && google.accounts.oauth2)) {
         showToast(`❌ ${tr('មិនទាន់ទាញ Google Sign-in បាន សូមពិនិត្យអ៊ីនធឺណិត')}`);
         return reject(new Error('gis unavailable'));
