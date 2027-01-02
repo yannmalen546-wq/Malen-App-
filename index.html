@@ -284,6 +284,8 @@
     .emoji-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px; justify-content: center; }
     .emoji-opt { width: 50px; height: 50px; border-radius: 50%; border: 3px solid transparent; background: var(--primary-light); font-size: 1.6rem; cursor: pointer; flex-shrink: 0; }
     .emoji-opt.sel { border-color: var(--primary-dark); }
+    .g-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; border: none; border-radius: 999px; background: var(--primary-dark); color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+    .g-logo { width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #4285f4; font-weight: 800; font-family: Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
     .acct-card { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 16px; margin: 10px 0 6px; }
     .acct-top { display: flex; align-items: center; gap: 14px; cursor: pointer; }
     .avatar { width: 64px; height: 64px; border-radius: 50%; background: #0284c7; color: #fff; font-size: 1.8rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
@@ -572,6 +574,11 @@
     <div class="set-group">
       <div class="set-row tap" onclick="openProfileEdit()"><div class="set-ico" style="background:#d1fae5;">🪪</div><div class="set-label">កែសម្រួលព័ត៌មានផ្ទាល់ខ្លួន<span class="set-sub">កែសម្រួលឈ្មោះ រូបភាព លេខទូរស័ព្ទ និងរបាយការណ៍</span></div><span class="set-arrow">›</span></div>
     </div>
+    <div id="acctSignedOut" class="acct-card" style="display:none;">
+      <div class="set-row" style="border:none; padding:0 0 12px;"><div class="set-ico" style="background:#d1fae5;">🔄</div><div class="set-label">រក្សាទុកទិន្នន័យលើ Cloud<span class="set-sub">ចូលគណនី Google ដើម្បីបម្រុងទុកដោយស្វ័យប្រវត្តិ ការពារបាត់បង់ពេលដូរទូរស័ព្ទថ្មី</span></div></div>
+      <button type="button" class="g-btn" onclick="accountSignInOut()"><span class="g-logo">G</span> ចូលគណនី Google</button>
+    </div>
+    <div id="acctSignedIn">
     <div class="set-title">គ្រប់គ្រង Cloud Sync</div>
     <div class="set-group">
       <div class="set-row"><div class="set-ico" style="background:#d1fae5;">🔄</div><div class="set-label">ធ្វើសមកាលកម្ម Google Cloud ស្វ័យប្រវត្តិ<span class="set-sub">រក្សាទុកការផ្លាស់ប្តូរទៅ Cloud ដោយស្វ័យប្រវត្តិ</span></div>
@@ -583,6 +590,7 @@
     <div class="set-group">
       <div class="set-row tap" onclick="accountSignInOut()"><div class="set-ico" style="background:#e5e7eb;">🚪</div><div class="set-label" id="acctSignLabel">ចាកចេញពីគណនី Google<span class="set-sub">ទិន្នន័យលើទូរស័ព្ទ និង Cloud នៅតែរក្សាទុកដដែល</span></div><span class="set-arrow">›</span></div>
       <div class="set-row tap" onclick="deleteCloudAccount()"><div class="set-ico" style="background:#fee2e2;">🗑️</div><div class="set-label" style="color:var(--danger,#dc2626);">លុបគណនី និងទិន្នន័យ Cloud<span class="set-sub">លុបទិន្នន័យទាំងអស់លើ Cloud ជាអចិន្ត្រៃយ៍ (ទិន្នន័យលើទូរស័ព្ទនៅដដែល)</span></div><span class="set-arrow">›</span></div>
+    </div>
     </div>
   </div>
 </div>
@@ -823,6 +831,10 @@
   let currentDebtBalance = 0;
   let expandedCustomerName = '';
   const translations = {
+    "រក្សាទុកលើទូរស័ព្ទប៉ុណ្ណោះ": "Saved on this phone only",
+    "រក្សាទុកទិន្នន័យលើ Cloud": "Save data to the cloud",
+    "ចូលគណនី Google ដើម្បីបម្រុងទុកដោយស្វ័យប្រវត្តិ ការពារបាត់បង់ពេលដូរទូរស័ព្ទថ្មី": "Sign in with Google to back up automatically and avoid data loss when changing phones",
+    "ចូលគណនី Google": "Sign in with Google",
     "លុបអតិថិជននេះ និងកំណត់ត្រាទាំងអស់?": "Delete this customer and all their records?",
     "ព័ត៌មានផ្ទាល់ខ្លួន និងទំនាក់ទំនង": "Personal info & contact",
     "រក្សាទុកស្វ័យប្រវត្តិលើ Google": "Auto-saved on Google",
@@ -2343,7 +2355,7 @@ ${tr('សូមអរគុណ!')}`
     const p = getProfile();
     const last = Number(localStorage.getItem(LAST_BACKUP_KEY)) || 0;
     const on = p.signedIn && settings.autoBackup;
-    const chip = !p.signedIn ? '☁️ ' + tr('មិនទាន់ចូល Google')
+    const chip = !p.signedIn ? '☁️ ' + tr('រក្សាទុកលើទូរស័ព្ទប៉ុណ្ណោះ')
       : on ? '☁️ Cloud Sync • ' + tr('បើក')
       : '☁️ Cloud Sync • ' + tr('បិទ');
     const name = p.name || (p.signedIn ? '' : tr('ភ្ញៀវ'));
@@ -2355,6 +2367,9 @@ ${tr('សូមអរគុណ!')}`
       set('acctMail', mail);
       set('acctChip', chip);
     });
+    const so = document.getElementById('acctSignedOut'), si = document.getElementById('acctSignedIn');
+    if (so) so.style.display = p.signedIn ? 'none' : '';
+    if (si) si.style.display = p.signedIn ? '' : 'none';
     const info = document.getElementById('acctSyncInfo');
     if (info) info.textContent = `${records.length} ${tr('កំណត់ត្រា')}` + (last ? ` • ${new Date(last).toLocaleString()}` : '');
     const a2 = document.getElementById('setAutoBackup2'); if (a2) a2.checked = !!settings.autoBackup;
@@ -2426,7 +2441,12 @@ ${tr('សូមអរគុណ!')}`
     const p = getProfile();
     if (!p.signedIn) {
       const token = await driveToken();
-      if (token) { await loadGoogleProfile(token); showToast(`✅ ${tr('បានចូលគណនី Google')}`); }
+      if (token) {
+        await loadGoogleProfile(token);
+        updateSetting('autoBackup', true);
+        autoBackupNow();
+        showToast(`✅ ${tr('បានចូលគណនី Google')}`);
+      }
       return;
     }
     if (!confirm(tr('ចាកចេញពីគណនី Google? ទិន្នន័យលើទូរស័ព្ទ និង Cloud នៅតែរក្សាទុកដដែល។'))) return;
