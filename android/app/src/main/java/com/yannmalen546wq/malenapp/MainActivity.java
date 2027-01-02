@@ -390,6 +390,25 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String appVersion() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void openExternal(String url) {
+            if (url == null || !url.startsWith("https://github.com/yannmalen546-wq/")) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (ActivityNotFoundException ignored) { }
+            });
+        }
+
+        @JavascriptInterface
         public String securityStatus() {
             return SecurityCheck.status(MainActivity.this);
         }

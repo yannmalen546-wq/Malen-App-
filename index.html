@@ -373,6 +373,12 @@
 
 <div id="toast" class="toast"></div>
 
+<div class="backup-banner show" id="updateBanner" style="display:none; background:#dbeafe; border-color:#93c5fd; color:#1e3a8a;" role="status">
+  <span class="msg" id="updateMsg"></span>
+  <button type="button" class="bb-now" onclick="openUpdate()">⬇️ Update</button>
+  <button type="button" class="bb-close" onclick="document.getElementById('updateBanner').style.display='none'" aria-label="បិទ">✕</button>
+</div>
+
 <div class="backup-banner" id="backupBanner" role="status">
   <span class="msg">🔔 កុំភ្លេចចុច Backup ទិន្នន័យ (JSON) ទុកក្នុង Telegram Saved Messages ឬ Google Drive ដើម្បីការពារការបាត់បង់ទិន្នន័យ!</span>
   <button type="button" class="bb-now" onclick="backupFromBanner()">Backup ឥឡូវ</button>
@@ -831,6 +837,8 @@
   let currentDebtBalance = 0;
   let expandedCustomerName = '';
   const translations = {
+    "មានកំណែថ្មី": "New version available",
+    "កំណែបច្ចុប្បន្ន": "current",
     "រក្សាទុកលើទូរស័ព្ទប៉ុណ្ណោះ": "Saved on this phone only",
     "រក្សាទុកទិន្នន័យលើ Cloud": "Save data to the cloud",
     "ចូលគណនី Google ដើម្បីបម្រុងទុកដោយស្វ័យប្រវត្តិ ការពារបាត់បង់ពេលដូរទូរស័ព្ទថ្មី": "Sign in with Google to back up automatically and avoid data loss when changing phones",
@@ -2547,7 +2555,29 @@ ${tr('សូមអរគុណ!')}`
     } catch (e) { /* silent: will retry on next change or when online */ }
     autoBackupBusy = false;
   }
-  window.addEventListener('online', () => { updateNetBadge(); scheduleAutoBackup(); });
+  // APK update check: compares the installed version with the latest GitHub release.
+  let updateUrl = '';
+  async function checkAppUpdate() {
+    if (!(window.AndroidBackup && AndroidBackup.appVersion) || !navigator.onLine) return;
+    try {
+      const res = await fetch('https://api.github.com/repos/yannmalen546-wq/Malen-App-/releases/latest');
+      if (!res.ok) return;
+      const rel = await res.json();
+      const latest = String(rel.tag_name || '').replace(/^v/i, '');
+      const cur = String(AndroidBackup.appVersion() || '');
+      const num = v => v.split('.').map(n => parseInt(n, 10) || 0);
+      const a = num(latest), b = num(cur);
+      const newer = a.some((n, i) => n !== (b[i] || 0) && (n > (b[i] || 0)) && a.slice(0, i).every((m, j) => m === (b[j] || 0)));
+      if (!cur || !newer) return;
+      const apk = (rel.assets || []).find(x => /\.apk$/i.test(x.name));
+      updateUrl = apk ? apk.browser_download_url : rel.html_url;
+      document.getElementById('updateMsg').textContent = `🆕 ${tr('មានកំណែថ្មី')} v${latest} (${tr('កំណែបច្ចុប្បន្ន')} v${cur})`;
+      document.getElementById('updateBanner').style.display = 'flex';
+    } catch (e) { /* offline */ }
+  }
+  function openUpdate() { if (updateUrl) AndroidBackup.openExternal(updateUrl); }
+  setTimeout(checkAppUpdate, 2500);
+  window.addEventListener('online', () => { updateNetBadge(); scheduleAutoBackup(); checkAppUpdate(); });
   setTimeout(() => { if (settings.autoBackup) autoBackupNow(); }, 3000);
   window.addEventListener('offline', updateNetBadge);
   function updateNetBadge() {
