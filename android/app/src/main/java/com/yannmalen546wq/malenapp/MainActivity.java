@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_BACKUP_REQUEST = 2;
     private static final int PICK_CONTACT_REQUEST = 3;
     private static final int DRIVE_AUTH_REQUEST = 4;
+    private static final int DRIVE_ACCOUNT_REQUEST = 5;
     private static final String APP_URL = "https://yannmalen546-wq.github.io/Malen-App-/";
     private static final String APP_HOST = "yannmalen546-wq.github.io";
 
@@ -252,6 +253,13 @@ public final class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == DRIVE_ACCOUNT_REQUEST) {
+            String name = resultCode == RESULT_OK && data != null
+                    ? data.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME) : null;
+            if (name == null) { deliverDriveToken(null, "cancelled"); return; }
+            authorizeDrive(new android.accounts.Account(name, "com.google"));
+            return;
+        }
         if (requestCode == DRIVE_AUTH_REQUEST) {
             try {
                 com.google.android.gms.auth.api.identity.AuthorizationResult result =
@@ -279,12 +287,22 @@ public final class MainActivity extends Activity {
     }
 
     // Native Google authorization: Google blocks OAuth inside WebViews.
-    private void requestDriveToken() {
-        com.google.android.gms.auth.api.identity.AuthorizationRequest request =
+    private void requestDriveToken(boolean chooseAccount) {
+        if (!chooseAccount) { authorizeDrive(null); return; }
+        Intent picker = com.google.android.gms.common.AccountPicker.newChooseAccountIntent(
+                new com.google.android.gms.common.AccountPicker.AccountChooserOptions.Builder()
+                        .setAllowableAccountsTypes(java.util.Collections.singletonList("com.google"))
+                        .build());
+        startActivityForResult(picker, DRIVE_ACCOUNT_REQUEST);
+    }
+
+    private void authorizeDrive(android.accounts.Account account) {
+        com.google.android.gms.auth.api.identity.AuthorizationRequest.Builder builder =
                 com.google.android.gms.auth.api.identity.AuthorizationRequest.builder()
                         .setRequestedScopes(java.util.Collections.singletonList(
-                                new com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/drive.appdata")))
-                        .build();
+                                new com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/drive.appdata")));
+        if (account != null) builder.setAccount(account);
+        com.google.android.gms.auth.api.identity.AuthorizationRequest request = builder.build();
         com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this)
                 .authorize(request)
                 .addOnSuccessListener(result -> {
@@ -378,7 +396,12 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void requestDriveToken() {
-            runOnUiThread(MainActivity.this::requestDriveToken);
+            runOnUiThread(() -> MainActivity.this.requestDriveToken(false));
+        }
+
+        @JavascriptInterface
+        public void requestDriveTokenWithPicker() {
+            runOnUiThread(() -> MainActivity.this.requestDriveToken(true));
         }
 
         @JavascriptInterface

@@ -2337,6 +2337,7 @@ ${tr('សូមអរគុណ!')}`
       if (!res.ok) return;
       const u = (await res.json()).user || {};
       const p = getProfile();
+      if (p.email && u.emailAddress && p.email !== u.emailAddress) { p.name = ''; localStorage.removeItem(DRIVE_ID_KEY); }
       p.email = u.emailAddress || p.email;
       if (!p.name) p.name = u.displayName || '';
       p.signedIn = true;
@@ -2440,7 +2441,10 @@ ${tr('សូមអរគុណ!')}`
   async function accountSignInOut() {
     const p = getProfile();
     if (!p.signedIn) {
-      const token = await driveToken();
+      let token = null;
+      try { token = await getDriveToken(false, true); } catch (e) {
+        if (e.message !== 'cancelled' && e.message !== 'gis unavailable') { showToast(`❌ ${tr('ការចូល Google បរាជ័យ')}: ${e.message}`.slice(0, 220)); alert(`Google: ${e.message}`); }
+      }
       if (token) {
         await loadGoogleProfile(token);
         updateSetting('autoBackup', true);
@@ -2484,13 +2488,14 @@ ${tr('សូមអរគុណ!')}`
   }
 
   let cachedDrive = { token: null, exp: 0 };
-  function getDriveToken(silent) {
-    if (cachedDrive.token && Date.now() < cachedDrive.exp) return Promise.resolve(cachedDrive.token);
+  function getDriveToken(silent, choose) {
+    if (!choose && cachedDrive.token && Date.now() < cachedDrive.exp) return Promise.resolve(cachedDrive.token);
     return new Promise((resolve0, reject) => {
       const resolve = t => { cachedDrive = { token: t, exp: Date.now() + 50 * 60 * 1000 }; loadGoogleProfile(t); resolve0(t); };
       if (window.AndroidBackup && AndroidBackup.requestDriveToken) {
         pendingDriveToken = { resolve, reject };
-        AndroidBackup.requestDriveToken();
+        if (choose && AndroidBackup.requestDriveTokenWithPicker) AndroidBackup.requestDriveTokenWithPicker();
+        else AndroidBackup.requestDriveToken();
         return;
       }
       if (!(window.google && google.accounts && google.accounts.oauth2)) {
@@ -2502,7 +2507,7 @@ ${tr('សូមអរគុណ!')}`
         scope: 'https://www.googleapis.com/auth/drive.appdata',
         callback: resp => resp.access_token ? resolve(resp.access_token) : reject(new Error(resp.error || 'auth')),
         error_callback: err => reject(new Error(err && err.type || 'auth'))
-      }).requestAccessToken(silent ? { prompt: 'none' } : undefined);
+      }).requestAccessToken(silent ? { prompt: 'none' } : choose ? { prompt: 'select_account' } : undefined);
     });
   }
 
